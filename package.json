@@ -1,0 +1,1 @@
+{"name":"vabobd-chat","packageManager":"pnpm@9.12.0","private":true,"scripts":{"build":"pnpm --filter @vabobd/web build","dev":"pnpm --filter @vabobd/web dev","lint":"pnpm --filter @vabobd/web lint"},"version":"0.1.0"}

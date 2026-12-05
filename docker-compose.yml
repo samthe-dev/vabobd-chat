@@ -1,0 +1,68 @@
+# vabobd chat — Docker Compose (home server, Linux Mint).
+# Go backend + Redis. Postgres is Neon (remote), media is Cloudflare R2,
+# email is Brevo. Secrets come from .env at the repo root (never committed).
+services:
+  vabobd-chat-go:
+    container_name: vabobd-chat-go
+    build:
+      context: ./apps/backend
+      dockerfile: Dockerfile
+    image: vabobd-chat-go:latest
+    restart: unless-stopped
+    # Published only on loopback; Cloudflare Tunnel (named tunnel) maps
+    # chat-connection.vabobd.top to this service on 8567.
+    ports:
+      - "127.0.0.1:8567:8567"
+    env_file:
+      - path: .env
+        required: false
+    environment:
+      REDIS_ADDR: vabobd-chat-redis:8568
+    depends_on:
+      vabobd-chat-redis:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "/app/server", "-healthcheck"]
+      interval: 30s
+      timeout: 5s
+      start_period: 15s
+      retries: 3
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
+    # Memory limit so the media worker cannot starve the WebSocket server.
+    mem_limit: 512m
+    user: "10001:10001"
+
+  vabobd-chat-redis:
+    container_name: vabobd-chat-redis
+    image: redis:7-alpine
+    restart: unless-stopped
+    # Internal network only: NO published host port (§2).
+    command: ["redis-server", "--port", "8568", "--requirepass", "${REDIS_PASSWORD}", "--save", "", "--appendonly", "no"]
+    healthcheck:
+      test: ["CMD", "redis-cli", "-p", "8568", "-a", "${REDIS_PASSWORD}", "ping"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
+    mem_limit: 256m
+    user: "999:999"
+
+  # Cloudflare Tunnel (named tunnel, not a quick tunnel). Uncomment and
+  # set TUNNEL_TOKEN in .env to run cloudflared in compose; otherwise run
+  # it separately with the same named tunnel. See docs/runbook.md.
+  # cloudflared:
+  #   container_name: vabobd-chat-cloudflared
+  #   image: cloudflare/cloudflared:latest
+  #   restart: unless-stopped
+  #   command: ["tunnel", "--no-autoupdate", "run", "--token", "${TUNNEL_TOKEN}"]
+  #   depends_on:
+  #     vabobd-chat-go:
+  #       condition: service_healthy

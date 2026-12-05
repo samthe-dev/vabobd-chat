@@ -1,0 +1,23 @@
+# Secrets and build artefacts — never commit these.
+.env
+.env.*
+!.env.example
+*.log
+
+# Go
+/apps/backend/server
+/apps/backend/*.test
+/apps/backend/*.out
+
+# Node / Next.js
+node_modules/
+.pnp.*
+.yarn/*
+apps/web/.next/
+apps/web/out/
+apps/web/node_modules/
+
+# OS / editor
+.DS_Store
+.idea/
+.vscode/
