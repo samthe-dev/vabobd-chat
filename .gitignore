@@ -17,6 +17,9 @@ apps/web/.next/
 apps/web/out/
 apps/web/node_modules/
 
+# Local notes
+REQUIREMENTS.md
+
 # OS / editor
 .DS_Store
 .idea/
