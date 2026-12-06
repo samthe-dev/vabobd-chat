@@ -1,0 +1,99 @@
+const API_URL = process.env.NEXT_PUBLIC_API_URL ?? "http://127.0.0.1:8567";
+
+export type User = {
+  user_id: string;
+  email: string;
+  display_name: string;
+  username: string | null;
+  email_verified: boolean;
+  show_presence: boolean;
+};
+
+export type LoginResponse = {
+  access_token: string;
+  token_type: string;
+  expires_in: number;
+  user: User;
+};
+
+export class ApiError extends Error {
+  status: number;
+  code: string;
+
+  constructor(status: number, code: string) {
+    super(code);
+    this.status = status;
+    this.code = code;
+  }
+}
+
+type RequestOptions = {
+  method?: string;
+  body?: unknown;
+  token?: string | null;
+};
+
+// The backend requires X-Requested-With on cookie endpoints (CSRF, docs §4)
+// and returns {"error": "<code>"} for every failure.
+export async function apiRequest<T>(path: string, opts: RequestOptions = {}): Promise<T> {
+  const headers: Record<string, string> = {
+    "X-Requested-With": "XMLHttpRequest",
+  };
+  if (opts.body !== undefined) headers["Content-Type"] = "application/json";
+  if (opts.token) headers["Authorization"] = `Bearer ${opts.token}`;
+
+  const res = await fetch(`${API_URL}${path}`, {
+    method: opts.method ?? (opts.body !== undefined ? "POST" : "GET"),
+    headers,
+    body: opts.body !== undefined ? JSON.stringify(opts.body) : undefined,
+    credentials: "include",
+  });
+
+  if (!res.ok) {
+    let code = "internal";
+    try {
+      const data = (await res.json()) as { error?: string };
+      if (data.error) code = data.error;
+    } catch {
+      // non-JSON error body; keep generic code
+    }
+    throw new ApiError(res.status, code);
+  }
+  return (await res.json()) as T;
+}
+
+export const api = {
+  register(body: { email: string; password: string; display_name: string }) {
+    return apiRequest<{ message: string }>("/v1/auth/register", { body });
+  },
+  login(identifier: string, password: string) {
+    return apiRequest<LoginResponse>("/v1/auth/login", {
+      body: { identifier, password },
+    });
+  },
+  refresh() {
+    return apiRequest<{ access_token: string; token_type: string; expires_in: number }>(
+      "/v1/auth/refresh",
+      { method: "POST" },
+    );
+  },
+  logout() {
+    return apiRequest<{ message: string }>("/v1/auth/logout", { method: "POST" });
+  },
+  verifyEmail(token: string) {
+    return apiRequest<{ message: string }>("/v1/auth/verify-email", { body: { token } });
+  },
+  requestPasswordReset(email: string) {
+    return apiRequest<{ message: string }>("/v1/auth/request-password-reset", {
+      body: { email },
+    });
+  },
+  resetPassword(token: string, password: string) {
+    return apiRequest<{ message: string }>("/v1/auth/reset-password", {
+      body: { token, password },
+    });
+  },
+  me(token: string) {
+    return apiRequest<User>("/v1/me", { token });
+  },
+};

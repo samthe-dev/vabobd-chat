@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import type { ReactNode } from "react";
+import { AuthProvider } from "@/lib/auth-context";
 
 export const metadata: Metadata = {
   description: "vabobd chat — a 1:1 messenger web app",
@@ -26,12 +27,14 @@ export default function RootLayout({ children }: { children: ReactNode }) {
           margin: 0,
         }}
       >
-        {children}
-        <script
-          dangerouslySetInnerHTML={{
-            __html: `if ('serviceWorker' in navigator) { window.addEventListener('load', function () { navigator.serviceWorker.register('/sw.js').catch(function (err) { console.warn('Service worker registration failed:', err); }); }); }`,
-          }}
-        />
+        <AuthProvider>
+          {children}
+          <script
+            dangerouslySetInnerHTML={{
+              __html: `if ('serviceWorker' in navigator) { window.addEventListener('load', function () { navigator.serviceWorker.register('/sw.js').catch(function (err) { console.warn('Service worker registration failed:', err); }); }); }`,
+            }}
+          />
+        </AuthProvider>
       </body>
     </html>
   );
