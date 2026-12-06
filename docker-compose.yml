@@ -4,10 +4,7 @@
 services:
   vabobd-chat-go:
     container_name: vabobd-chat-go
-    build:
-      context: ./apps/backend
-      dockerfile: Dockerfile
-    image: vabobd-chat-go:latest
+    image: ghcr.io/samthe-dev/vabobd-chat-backend:latest
     restart: unless-stopped
     # Published only on loopback; Cloudflare Tunnel (named tunnel) maps
     # chat-connection.vabobd.top to this service on 8567.
