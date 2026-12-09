@@ -32,6 +32,30 @@ type ConvExtra = {
 
 const TYPING_TTL = 5000;
 
+// Muted OKLCH hues for contact avatars, picked deterministically per user id.
+const AVATAR_HUES = [190, 250, 30, 320, 150, 60];
+
+function Avatar({ userId, name }: { userId: string; name: string }) {
+  const hash = Array.from(userId).reduce((h, ch) => (h * 31 + ch.charCodeAt(0)) >>> 0, 7);
+  const hue = AVATAR_HUES[hash % AVATAR_HUES.length];
+  const initials =
+    name
+      .trim()
+      .split(/\s+/)
+      .slice(0, 2)
+      .map((w) => w.charAt(0).toUpperCase())
+      .join("") || "?";
+  return (
+    <span
+      className="conv-avatar"
+      style={{ backgroundColor: `oklch(60% 0.085 ${hue})` }}
+      aria-hidden="true"
+    >
+      {initials}
+    </span>
+  );
+}
+
 function timeOf(iso: string): string {
   return new Date(iso).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
 }
@@ -568,7 +592,8 @@ export default function ChatScreen() {
   const verified = user!.email_verified;
 
   const nameOf = useCallback(
-    (userId: string): string => stateRef.current.directory[userId]?.display_name ?? "New contact",
+    (userId: string, fallback?: string): string =>
+      stateRef.current.directory[userId]?.display_name ?? fallback ?? "New contact",
     [],
   );
 
@@ -610,8 +635,9 @@ export default function ChatScreen() {
   return (
     <main className="chat-shell">
       <header className="topbar">
-        <a className="wordmark" href="/chat">vabobd chat</a>
+        <a className="wordmark" href="/">vabobd chat</a>
         <div className="topbar-me">
+          <Avatar userId={user!.user_id} name={user!.display_name} />
           <span>{user!.display_name}</span>
           <button type="button" className="quiet-link" onClick={() => void logout().then(() => router.replace("/login"))}>
             Log out
@@ -622,20 +648,23 @@ export default function ChatScreen() {
       <div className={`chat-layout${activeId ? " thread-open" : ""}`}>
         <nav className="rail" aria-label="Conversations">
           <div className="rail-head">
-            <h2 className="rail-title">Conversations</h2>
+            <h2 className="rail-title">Chats</h2>
             {verified ? (
               <form className="search-field" onSubmit={runSearch}>
                 <label className="visually-hidden" htmlFor="username-search">Find a friend by username</label>
                 <input
                   id="username-search"
                   type="text"
-                  placeholder="@username"
+                  placeholder="Search or start a new chat"
                   autoComplete="off"
                   value={search}
                   onChange={(e) => setSearch(e.target.value)}
                 />
-                <button type="submit" className="btn" disabled={searchBusy || !search.trim()}>
-                  Find
+                <button type="submit" className="search-btn" aria-label="Search" disabled={searchBusy || !search.trim()}>
+                  <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true">
+                    <circle cx="11" cy="11" r="7" />
+                    <path d="m20 20-3.5-3.5" />
+                  </svg>
                 </button>
               </form>
             ) : null}
@@ -708,21 +737,24 @@ export default function ChatScreen() {
                   className={`conv-row${conv.id === activeId ? " is-selected" : ""}`}
                   onClick={() => openConversation(conv.id)}
                 >
-                  <span className="conv-name">{nameOf(conv.other_user_id)}</span>
+                  <Avatar userId={conv.other_user_id} name={nameOf(conv.other_user_id, conv.other_name)} />
+                  <span className="conv-main">
+                    <span className="conv-name">{nameOf(conv.other_user_id, conv.other_name)}</span>
+                    <span className="conv-preview">
+                      {pendingIn
+                        ? "Message request"
+                        : pendingOut
+                          ? "Awaiting reply"
+                          : last
+                            ? last.deleted
+                              ? "Message deleted"
+                              : last.body ?? "Photo"
+                            : ""}
+                    </span>
+                  </span>
                   <span className="conv-side">
                     <span className="conv-time">{timeOf(last?.created_at ?? conv.created_at)}</span>
                     {unread > 0 ? <span className="unread-badge">{unread}</span> : null}
-                  </span>
-                  <span className="conv-preview">
-                    {pendingIn
-                      ? "Message request"
-                      : pendingOut
-                        ? "Awaiting reply"
-                        : last
-                          ? last.deleted
-                            ? "Message deleted"
-                            : last.body ?? "Photo"
-                          : ""}
                   </span>
                   {pendingIn ? (
                     <span className="conv-actions">
@@ -746,6 +778,22 @@ export default function ChatScreen() {
               );
             })}
           </div>
+
+          {verified ? (
+            <button
+              type="button"
+              className="wa-fab"
+              aria-label="Start a new chat"
+              onClick={() =>
+                (document.getElementById("username-search") as HTMLInputElement | null)?.focus()
+              }
+            >
+              <svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                <path d="M21 11.5a8.5 8.5 0 0 1-8.5 8.5c-1.55 0-3-.42-4.25-1.15L3 20l1.15-5.25A8.5 8.5 0 1 1 21 11.5z" />
+                <path d="M12 8.5v6M9 11.5h6" />
+              </svg>
+            </button>
+          ) : null}
         </nav>
 
         <section className="thread" aria-label={active ? `Chat with ${nameOf(active.other_user_id)}` : "Chat"}>
@@ -755,7 +803,7 @@ export default function ChatScreen() {
                 <button type="button" className="back-link" onClick={() => setActiveId(null)}>
                   Back
                 </button>
-                <h2 className="thread-name">{nameOf(otherId!)}</h2>
+                <h2 className="thread-name">{nameOf(otherId!, active.other_name)}</h2>
                 {active.status === "accepted" ? (
                   <span className="thread-presence">
                     {activeTyping ? (
@@ -792,7 +840,7 @@ export default function ChatScreen() {
 
               {blockOpen ? (
                 <div className="well">
-                  <span>Block {nameOf(otherId!)}? Neither of you can start a conversation again.</span>
+                  <span>Block {nameOf(otherId!, active.other_name)}? Neither of you can start a conversation again.</span>
                   <button type="button" className="quiet-link" onClick={() => void blockUser(otherId!)}>
                     Block
                   </button>
@@ -831,14 +879,14 @@ export default function ChatScreen() {
                     <>
                       <p className="request-title">Request sent</p>
                       <p>
-                        {nameOf(otherId!)} sees this as a message request.
+                        {nameOf(otherId!, active.other_name)} sees this as a message request.
                         Replies and presence stay hidden until they accept.
                       </p>
                     </>
                   ) : active.status === "pending" ? (
                     <>
                       <p className="request-title">Message request</p>
-                      <p>{nameOf(otherId!)} wants to start a conversation with you.</p>
+                      <p>{nameOf(otherId!, active.other_name)} wants to start a conversation with you.</p>
                       <div className="btn-row">
                         <button type="button" className="btn" onClick={() => void respondToRequest(active.id, true)}>
                           Accept

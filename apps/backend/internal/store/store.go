@@ -110,6 +110,7 @@ type Conversation struct {
 	LastSeq     int64     `json:"last_seq"`
 	CreatedAt   time.Time `json:"created_at"`
 	OtherUserID uuid.UUID `json:"other_user_id,omitempty"`
+	OtherName   string    `json:"other_name,omitempty"`
 }
 
 type Member struct {
