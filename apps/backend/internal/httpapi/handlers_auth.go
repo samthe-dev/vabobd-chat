@@ -120,6 +120,7 @@ func meView(u *store.User) map[string]any {
 		"display_name": u.DisplayName, "username": u.Username,
 		"email_verified": u.EmailVerifiedAt != nil,
 		"show_presence":  u.ShowPresence,
+		"avatar_version": u.AvatarVersion,
 	}
 }
 

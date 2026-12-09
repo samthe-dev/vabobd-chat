@@ -93,6 +93,8 @@ type User struct {
 	ShowPresence      bool
 	LastSeenAt        *time.Time
 	CreatedAt         time.Time
+	AvatarKey         *string
+	AvatarVersion     *int64
 }
 
 // PublicUser is what other users may see: never contains email (§4).
