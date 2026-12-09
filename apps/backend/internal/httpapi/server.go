@@ -8,6 +8,7 @@ import (
 	"encoding/json"
 	"errors"
 	"log/slog"
+	"net"
 	"net/http"
 	"strings"
 	"time"
@@ -173,6 +174,11 @@ func (s *Server) limitOr429(w http.ResponseWriter, r *http.Request, action, scop
 func clientIP(r *http.Request) string {
 	if fwd := r.Header.Get("X-Forwarded-For"); fwd != "" {
 		return strings.Split(fwd, ",")[0]
+	}
+	// RemoteAddr is host:port; rate-limit scopes must key on the host only,
+	// or every keep-alive connection gets its own bucket.
+	if host, _, err := net.SplitHostPort(r.RemoteAddr); err == nil {
+		return host
 	}
 	return r.RemoteAddr
 }
