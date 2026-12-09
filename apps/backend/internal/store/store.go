@@ -113,6 +113,9 @@ type Conversation struct {
 	CreatedAt    time.Time  `json:"created_at"`
 	OtherUserID  uuid.UUID  `json:"other_user_id,omitempty"`
 	OtherName    string     `json:"other_name,omitempty"`
+	// Other member's avatar version (nil = no avatar); clients use it to
+	// fetch and cache the presigned avatar URL.
+	OtherAvatarVersion *int64 `json:"other_avatar_version,omitempty"`
 	// Other member's read counters, so clients can derive sent/delivered/read
 	// on load without waiting for live receipt events (§6).
 	OtherRead      int64      `json:"other_read_seq"`

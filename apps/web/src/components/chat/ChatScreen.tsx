@@ -32,8 +32,51 @@ type ConvExtra = {
 
 const TYPING_TTL = 5000;
 
+// Presigned avatar URLs are cached per (user, version); refetched when the
+// version changes (new upload) or the URL nears its 1h expiry.
+const AVATAR_TTL_MS = 45 * 60 * 1000;
+type AvatarCacheEntry = { version: number; url: string; at: number };
+const avatarCache = new Map<string, AvatarCacheEntry>();
+
+type AvatarProps = {
+  userId: string;
+  name: string;
+  avatarVersion?: number | null;
+  loadAvatarUrl: (userId: string) => Promise<{ url: string }>;
+};
+
 // Monochrome initials avatar per the Editorial Taste design; no per-user hues.
-function Avatar({ userId, name }: { userId: string; name: string }) {
+function Avatar({ userId, name, avatarVersion, loadAvatarUrl }: AvatarProps) {
+  const [url, setUrl] = useState<string | null>(() => {
+    if (!avatarVersion) return null;
+    const cached = avatarCache.get(userId);
+    return cached && cached.version === avatarVersion ? cached.url : null;
+  });
+
+  useEffect(() => {
+    if (!avatarVersion) {
+      setUrl(null);
+      return;
+    }
+    const cached = avatarCache.get(userId);
+    if (cached && cached.version === avatarVersion && Date.now() - cached.at < AVATAR_TTL_MS) {
+      setUrl(cached.url);
+      return;
+    }
+    let cancelled = false;
+    void loadAvatarUrl(userId)
+      .then((res) => {
+        avatarCache.set(userId, { version: avatarVersion, url: res.url, at: Date.now() });
+        if (!cancelled) setUrl(res.url);
+      })
+      .catch(() => {
+        // presign failed (or user has no avatar): keep the initials fallback
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [userId, avatarVersion, loadAvatarUrl]);
+
   const initials =
     name
       .trim()
@@ -43,7 +86,7 @@ function Avatar({ userId, name }: { userId: string; name: string }) {
       .join("") || "?";
   return (
     <span className="conv-avatar" aria-hidden="true">
-      {initials}
+      {url ? <img src={url} alt="" /> : initials}
     </span>
   );
 }
@@ -679,7 +722,7 @@ export default function ChatScreen() {
       <header className="topbar">
         <a className="wordmark" href="/">vabobd chat</a>
         <div className="topbar-me">
-          <Avatar userId={user!.user_id} name={user!.display_name} />
+          <Avatar userId={user!.user_id} name={user!.display_name} avatarVersion={user!.avatar_version} loadAvatarUrl={api.avatarUrl} />
           <a className="quiet-link" href="/settings">Settings</a>
           <button type="button" className="quiet-link" onClick={() => void logout().then(() => router.replace("/login"))}>
             Log out
@@ -794,7 +837,7 @@ export default function ChatScreen() {
                   className={`conv-row${conv.id === activeId ? " is-selected" : ""}${unread > 0 ? " has-unread" : ""}`}
                   onClick={() => openConversation(conv.id)}
                 >
-                  <Avatar userId={conv.other_user_id} name={nameOf(conv.other_user_id, conv.other_name)} />
+                  <Avatar userId={conv.other_user_id} name={nameOf(conv.other_user_id, conv.other_name)} avatarVersion={conv.other_avatar_version} loadAvatarUrl={api.avatarUrl} />
                   <span className="conv-main">
                     <span className="conv-name">{nameOf(conv.other_user_id, conv.other_name)}</span>
                     <span className="conv-preview">

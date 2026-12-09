@@ -10,6 +10,7 @@ export type Conversation = {
   created_at: string;
   other_user_id: string;
   other_name?: string;
+  other_avatar_version?: number | null;
   other_read_seq?: number;
   other_delivered_seq?: number;
   last_body?: string;
@@ -77,6 +78,7 @@ export type ChatApi = {
     body: string,
   ): Promise<{ message: Message; duplicate: boolean }>;
   searchUser(username: string): Promise<PublicUser>;
+  avatarUrl(userId: string): Promise<{ url: string; version: number }>;
   blockUser(blockedUserId: string): Promise<{ message: string }>;
   reportUser(body: { reported_user_id: string; reason: string; message_id?: string }): Promise<{ message: string }>;
   wsTicket(): Promise<{ ticket: string }>;
@@ -105,6 +107,7 @@ export function makeChatApi(getToken: GetToken): ChatApi {
         getToken,
         `/v1/users/search?username=${encodeURIComponent(username)}`,
       ),
+    avatarUrl: (userId) => authed(getToken, `/v1/users/${userId}/avatar`),
     blockUser: (blockedUserId) =>
       authed(getToken, "/v1/blocks", { method: "POST", body: { blocked_user_id: blockedUserId } }),
     reportUser: (body) =>
