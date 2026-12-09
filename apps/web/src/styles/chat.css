@@ -876,8 +876,8 @@
   .settings-shell { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto minmax(0, 1fr); }
   .settings-rail { border-right: 0; border-bottom: 1px solid var(--border-subtle); }
   .settings-main { display: none; }
-  .settings-shell.view-account .settings-rail { display: none; }
-  .settings-shell.view-account .settings-main { display: grid; }
+  .settings-shell.view-section .settings-rail { display: none; }
+  .settings-shell.view-section .settings-main { display: grid; }
   .settings-back { display: inline-flex; }
 
   .profile-hero {

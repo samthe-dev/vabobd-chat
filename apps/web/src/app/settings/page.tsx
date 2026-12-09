@@ -17,15 +17,19 @@ function initialsOf(name: string): string {
   );
 }
 
+type SettingsSection = "account" | "privacy";
+
 export default function SettingsPage() {
   const { user, accessToken, refresh, setUser, ready, logout } = useAuth();
   const router = useRouter();
 
+  const [section, setSection] = useState<SettingsSection>("account");
+  const [open, setOpen] = useState(false);
   const [name, setName] = useState("");
+  const [presence, setPresence] = useState(true);
   const [busy, setBusy] = useState(false);
   const [saved, setSaved] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [showForm, setShowForm] = useState(false);
 
   useEffect(() => {
     if (ready && !user) router.replace("/login");
@@ -34,6 +38,7 @@ export default function SettingsPage() {
   useEffect(() => {
     if (user) {
       setName(user.display_name);
+      setPresence(user.show_presence);
     }
   }, [user]);
 
@@ -48,17 +53,15 @@ export default function SettingsPage() {
   }
 
   const dirty = name.trim() !== user.display_name;
+  const dirtyPresence = presence !== user.show_presence;
 
-  const save = async (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!accessToken || busy || !dirty) return;
+  const patchMe = async (patch: { display_name?: string; show_presence?: boolean }) => {
+    if (!accessToken || busy) return;
     setBusy(true);
     setError(null);
     setSaved(false);
     try {
-      const updated = await api.updateMe(accessToken, {
-        display_name: name.trim(),
-      });
+      const updated = await api.updateMe(accessToken, patch);
       setUser(updated);
       setSaved(true);
       setTimeout(() => setSaved(false), 2500);
@@ -67,9 +70,7 @@ export default function SettingsPage() {
         const next = await refresh();
         if (next) {
           try {
-            const updated = await api.updateMe(next, {
-              display_name: name.trim(),
-            });
+            const updated = await api.updateMe(next, patch);
             setUser(updated);
             setSaved(true);
             setTimeout(() => setSaved(false), 2500);
@@ -87,8 +88,20 @@ export default function SettingsPage() {
     }
   };
 
+  const saveAccount = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!dirty || !name.trim()) return;
+    await patchMe({ display_name: name.trim() });
+  };
+
+  const savePrivacy = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!dirtyPresence) return;
+    await patchMe({ show_presence: presence });
+  };
+
   return (
-    <main className={showForm ? "settings-shell view-account" : "settings-shell"}>
+    <main className={open ? "settings-shell view-section" : "settings-shell"}>
       <nav className="settings-rail" aria-label="Settings">
         <Link className="back-row" href="/chat">
           <svg viewBox="0 0 16 16" width="14" height="14" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
@@ -100,7 +113,7 @@ export default function SettingsPage() {
         <div className="profile-hero">
           <span className="conv-avatar" aria-hidden="true">{initialsOf(user.display_name)}</span>
           <span className="hero-col">
-            <button type="button" className="hero-name" onClick={() => setShowForm(true)}>
+            <button type="button" className="hero-name" onClick={() => { setSection("account"); setOpen(true); }}>
               {user.display_name}
               <svg viewBox="0 0 16 16" width="14" height="14" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
                 <path d="M4 6l4 4l4-4" />
@@ -111,7 +124,7 @@ export default function SettingsPage() {
         </div>
 
         <div className="settings-menu">
-          <button type="button" className="is-active" aria-current="page" onClick={() => setShowForm(true)}>
+          <button type="button" className={section === "account" ? "is-active" : undefined} aria-current={section === "account" ? "page" : undefined} onClick={() => { setSection("account"); setOpen(true); }}>
             <svg className="menu-icon" viewBox="0 0 16 16" width="18" height="18" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
               <path d="M8 1.5l5 1.8v4.2c0 3.2-2.1 5.2-5 6.5-2.9-1.3-5-3.3-5-6.5V3.3L8 1.5z" />
             </svg>
@@ -120,7 +133,7 @@ export default function SettingsPage() {
               <span className="menu-desc">Security notifications, change number</span>
             </span>
           </button>
-          <a href="/settings" aria-disabled="true" onClick={(e) => e.preventDefault()}>
+          <button type="button" className={section === "privacy" ? "is-active" : undefined} aria-current={section === "privacy" ? "page" : undefined} onClick={() => { setSection("privacy"); setOpen(true); }}>
             <svg className="menu-icon" viewBox="0 0 16 16" width="18" height="18" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
               <rect x="3" y="7" width="10" height="7" rx="1" />
               <path d="M5.5 7V5a2.5 2.5 0 015 0v2" />
@@ -129,7 +142,7 @@ export default function SettingsPage() {
               <span className="menu-label">Privacy</span>
               <span className="menu-desc">Blocked contacts, disappearing messages</span>
             </span>
-          </a>
+          </button>
           <a href="/settings" aria-disabled="true" onClick={(e) => e.preventDefault()}>
             <svg className="menu-icon" viewBox="0 0 16 16" width="18" height="18" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
               <path d="M3.5 11V7a4.5 4.5 0 019 0v4l1.5 1.5h-12L3.5 11z" />
@@ -163,8 +176,9 @@ export default function SettingsPage() {
       </nav>
 
       <section className="settings-main">
-        <form className="settings-col" onSubmit={save}>
-          <button type="button" className="settings-back" onClick={() => setShowForm(false)}>
+        {section === "account" ? (
+        <form className="settings-col" onSubmit={saveAccount}>
+          <button type="button" className="settings-back" onClick={() => setOpen(false)}>
             <svg viewBox="0 0 16 16" width="14" height="14" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
               <path d="M10 3L5 8L10 13" />
             </svg>
@@ -230,6 +244,48 @@ export default function SettingsPage() {
             {saved ? <span className="settings-toast">Saved</span> : null}
           </div>
         </form>
+        ) : (
+        <form className="settings-col" onSubmit={savePrivacy}>
+          <button type="button" className="settings-back" onClick={() => setOpen(false)}>
+            <svg viewBox="0 0 16 16" width="14" height="14" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+              <path d="M10 3L5 8L10 13" />
+            </svg>
+            Settings
+          </button>
+          <span className="settings-eyebrow">Settings / Privacy</span>
+          <h1 className="settings-title">Privacy</h1>
+
+          <div className="field-block">
+            <label className="field-label" htmlFor="show-presence">
+              <input
+                id="show-presence"
+                type="checkbox"
+                checked={presence}
+                onChange={(e) => setPresence(e.target.checked)}
+              />
+              {" "}Show last seen
+            </label>
+            <span className="field-hint">Contacts see when you were last online.</span>
+          </div>
+
+          {error ? <p className="settings-error">{error}</p> : null}
+
+          <div className="settings-actions">
+            <button type="submit" className="btn" disabled={busy || !dirtyPresence}>
+              Save changes
+            </button>
+            <button
+              type="button"
+              className="btn-secondary"
+              onClick={() => setPresence(user.show_presence)}
+              disabled={!dirtyPresence || busy}
+            >
+              Cancel
+            </button>
+            {saved ? <span className="settings-toast">Saved</span> : null}
+          </div>
+        </form>
+        )}
       </section>
     </main>
   );
