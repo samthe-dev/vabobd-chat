@@ -5,6 +5,7 @@ package config
 import (
 	"os"
 	"strconv"
+	"strings"
 	"time"
 )
 
@@ -13,8 +14,11 @@ type Config struct {
 	DatabaseURL   string
 	RedisAddr     string
 	RedisPassword string
-	JWTSecret     string
-	AllowedOrigin string
+	JWTSecret       string
+	// AllowedOrigins is ALLOWED_ORIGIN split on commas; AllowedOrigin is
+	// the canonical (first) origin used to build email links.
+	AllowedOrigin  string
+	AllowedOrigins []string
 	// R2 (Cloudflare) — empty means media storage is disabled and the
 	// attachment endpoints return 503 with a clear error.
 	R2AccountID       string
@@ -41,10 +45,25 @@ func env(key, def string) string {
 	return def
 }
 
+// splitOrigins parses a comma-separated ALLOWED_ORIGIN value.
+func splitOrigins(v string) []string {
+	var out []string
+	for _, p := range strings.Split(v, ",") {
+		if p = strings.TrimSpace(p); p != "" {
+			out = append(out, p)
+		}
+	}
+	return out
+}
+
 func Load() Config {
 	workers, _ := strconv.Atoi(env("MEDIA_WORKERS", "2"))
 	if workers < 1 {
 		workers = 1
+	}
+	origins := splitOrigins(env("ALLOWED_ORIGIN", "https://chat.vabobd.top"))
+	if len(origins) == 0 {
+		origins = []string{"https://chat.vabobd.top"}
 	}
 	return Config{
 		Port:              env("PORT", "8567"),
@@ -52,7 +71,8 @@ func Load() Config {
 		RedisAddr:         env("REDIS_ADDR", "vabobd-chat-redis:8568"),
 		RedisPassword:     env("REDIS_PASSWORD", ""),
 		JWTSecret:         env("JWT_SECRET", ""),
-		AllowedOrigin:     env("ALLOWED_ORIGIN", "https://chat.vabobd.top"),
+		AllowedOrigin:     origins[0],
+		AllowedOrigins:    origins,
 		R2AccountID:       env("R2_ACCOUNT_ID", ""),
 		R2AccessKeyID:     env("R2_ACCESS_KEY_ID", ""),
 		R2SecretAccessKey: env("R2_SECRET_ACCESS_KEY", ""),

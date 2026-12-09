@@ -60,7 +60,7 @@ func New(cfg config.Config, st *store.Store, rdb *redis.Client, hub *ws.Hub,
 func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	// CORS: only the frontend origin, with credentials (§4).
 	origin := r.Header.Get("Origin")
-	if origin == s.Cfg.AllowedOrigin {
+	if s.originAllowed(origin) {
 		w.Header().Set("Access-Control-Allow-Origin", origin)
 		w.Header().Set("Access-Control-Allow-Credentials", "true")
 		w.Header().Set("Access-Control-Allow-Headers", "Authorization, Content-Type, X-Requested-With, X-CSRF-Token")
@@ -250,10 +250,20 @@ func (s *Server) clearRefreshCookie(w http.ResponseWriter) {
 	http.SetCookie(w, c)
 }
 
+// originAllowed reports whether the request Origin is in the allowed list.
+func (s *Server) originAllowed(origin string) bool {
+	for _, allowed := range s.Cfg.AllowedOrigins {
+		if origin == allowed {
+			return true
+		}
+	}
+	return false
+}
+
 // checkCSRF enforces the Origin header + custom header on cookie-auth
 // endpoints (§4 CSRF defense).
 func (s *Server) checkCSRF(w http.ResponseWriter, r *http.Request) bool {
-	if r.Header.Get("Origin") != s.Cfg.AllowedOrigin {
+	if !s.originAllowed(r.Header.Get("Origin")) {
 		s.writeErr(w, http.StatusForbidden, "bad_origin")
 		return false
 	}

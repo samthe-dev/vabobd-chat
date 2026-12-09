@@ -35,13 +35,21 @@ type Handler struct {
 	Store   *store.Store
 	Tickets TicketStore
 	Limiter *ratelimit.Limiter
-	Origin  string
+	Origins []string
 	Log     *slog.Logger
 }
 
 // ServeHTTP upgrades the connection after ticket + Origin checks.
 func (h *Handler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
-	if r.Header.Get("Origin") != h.Origin {
+	origin := r.Header.Get("Origin")
+	allowed := false
+	for _, o := range h.Origins {
+		if origin == o {
+			allowed = true
+			break
+		}
+	}
+	if !allowed {
 		http.Error(w, "origin not allowed", http.StatusForbidden)
 		return
 	}

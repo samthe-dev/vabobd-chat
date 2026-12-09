@@ -146,7 +146,7 @@ func main() {
 
 	api := httpapi.New(cfg, st, rdb, hub, chatSvc, tickets, limiter, m, s3c, worker, pushSender, log)
 	wsHandler := &ws.Handler{Hub: hub, Chat: chatSvc, Store: st, Tickets: tickets,
-		Limiter: limiter, Origin: cfg.AllowedOrigin, Log: log}
+		Limiter: limiter, Origins: cfg.AllowedOrigins, Log: log}
 
 	mux := http.NewServeMux()
 	mux.Handle("/ws", wsHandler)

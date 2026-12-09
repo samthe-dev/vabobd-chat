@@ -26,7 +26,7 @@ func startWSServer(t *testing.T, e *env) *httptest.Server {
 		Hub: hub, Chat: e.chat, Store: e.st,
 		Tickets: &ws.RedisTicketStore{Client: e.rdb},
 		Limiter: &ratelimit.Limiter{Store: &ratelimit.RedisStore{Client: e.rdb}},
-		Origin:  "https://chat.vabobd.top",
+		Origins: []string{"https://chat.vabobd.top"},
 		Log:     log,
 	}
 	mux := http.NewServeMux()
