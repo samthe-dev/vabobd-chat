@@ -104,4 +104,11 @@ export const api = {
   ) {
     return apiRequest<User>("/v1/me", { method: "PATCH", token, body });
   },
+  setUsername(token: string, username: string) {
+    return apiRequest<{ username: string }>("/v1/me/username", {
+      method: "POST",
+      token,
+      body: { username },
+    });
+  },
 };

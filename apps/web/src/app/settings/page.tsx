@@ -4,7 +4,7 @@ import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { useAuth } from "@/lib/auth-context";
-import { api } from "@/lib/api";
+import { api, ApiError } from "@/lib/api";
 
 function initialsOf(name: string): string {
   return (
@@ -26,6 +26,8 @@ export default function SettingsPage() {
   const [section, setSection] = useState<SettingsSection>("account");
   const [open, setOpen] = useState(false);
   const [name, setName] = useState("");
+  const [usernameDraft, setUsernameDraft] = useState("");
+  const [editingUsername, setEditingUsername] = useState(false);
   const [presence, setPresence] = useState(true);
   const [busy, setBusy] = useState(false);
   const [saved, setSaved] = useState(false);
@@ -38,6 +40,7 @@ export default function SettingsPage() {
   useEffect(() => {
     if (user) {
       setName(user.display_name);
+      setUsernameDraft(user.username ?? "");
       setPresence(user.show_presence);
     }
   }, [user]);
@@ -100,6 +103,48 @@ export default function SettingsPage() {
     await patchMe({ show_presence: presence });
   };
 
+  const claimUsername = async () => {
+    const u = usernameDraft.trim().toLowerCase();
+    if (!accessToken || busy || !u) return;
+    setBusy(true);
+    setError(null);
+    setSaved(false);
+    try {
+      const res = await api.setUsername(accessToken, u);
+      setUser({ ...user, username: res.username });
+      setEditingUsername(false);
+      setSaved(true);
+      setTimeout(() => setSaved(false), 2500);
+    } catch (err) {
+      if (err instanceof ApiError) {
+        if (err.code === "invalid_username") setError("Use 3–30 characters: a–z, 0–9 and underscores.");
+        else if (err.code === "username_taken") setError("That username is taken.");
+        else if (err.code === "username_change_cooldown") setError("You can change your username again in 14 days.");
+        else setError("Could not save. Try again.");
+      } else if (err instanceof Error && err.message === "unauthorized") {
+        const next = await refresh();
+        if (!next) setError("Session expired. Log in again.");
+        else {
+          try {
+            const res = await api.setUsername(next, u);
+            setUser({ ...user, username: res.username });
+            setEditingUsername(false);
+            setSaved(true);
+            setTimeout(() => setSaved(false), 2500);
+          } catch {
+            setError("Could not save. Try again.");
+          }
+        }
+      } else {
+        setError("Could not save. Try again.");
+      }
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const usernameValid = /^[a-z][a-z0-9_]{2,29}$/.test(usernameDraft.trim().toLowerCase());
+
   return (
     <main className={open ? "settings-shell view-section" : "settings-shell"}>
       <nav className="settings-rail" aria-label="Settings">
@@ -119,7 +164,7 @@ export default function SettingsPage() {
                 <path d="M4 6l4 4l4-4" />
               </svg>
             </button>
-            <span className="hero-username">@{user.username ?? user.email}</span>
+            {user.username ? <span className="hero-username">@{user.username}</span> : null}
           </span>
         </div>
 
@@ -212,9 +257,49 @@ export default function SettingsPage() {
           <hr className="field-hair" />
 
           <div className="field-block">
-            <span className="field-label">About</span>
-            <input type="text" value={`@${user.username ?? user.email}`} disabled readOnly aria-label="Username" />
-            <span className="field-hint">Usernames change on a 14-day cooldown.</span>
+            <span className="field-label">Username</span>
+            {user.username && !editingUsername ? (
+              <>
+                <input type="text" value={`@${user.username}`} disabled readOnly aria-label="Username" />
+                <span className="field-hint">Usernames change on a 14-day cooldown.</span>
+                <button type="button" className="btn-secondary" onClick={() => { setEditingUsername(true); setUsernameDraft(user.username ?? ""); }}>
+                  Change username
+                </button>
+              </>
+            ) : (
+              <>
+                <input
+                  type="text"
+                  value={usernameDraft}
+                  maxLength={30}
+                  autoComplete="off"
+                  spellCheck={false}
+                  placeholder="claim_your_name"
+                  aria-label="Username"
+                  onChange={(e) => setUsernameDraft(e.target.value.toLowerCase())}
+                />
+                <span className="field-hint">
+                  {user.username
+                    ? "First change is free. After that, a 14-day cooldown applies."
+                    : "3–30 characters. a–z, 0–9 and underscores."}
+                </span>
+                <div className="settings-actions">
+                  <button type="button" className="btn" onClick={() => void claimUsername()} disabled={busy || !usernameValid}>
+                    {user.username ? "Save username" : "Claim username"}
+                  </button>
+                  {user.username ? (
+                    <button
+                      type="button"
+                      className="btn-secondary"
+                      onClick={() => { setEditingUsername(false); setUsernameDraft(user.username ?? ""); }}
+                      disabled={busy}
+                    >
+                      Cancel
+                    </button>
+                  ) : null}
+                </div>
+              </>
+            )}
           </div>
           <hr className="field-hair" />
 
