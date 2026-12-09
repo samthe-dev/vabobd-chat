@@ -7,7 +7,7 @@ WhatsApp-style 1:1 messenger PWA (v1). Monorepo with a pnpm workspace.
 | `apps/web` | Next.js 14 (Vercel, `chat.vabobd.top`) | PWA frontend. Minimal scaffold for now; the full chat UI is the next step. |
 | `apps/backend` | Go (home server via Cloudflare Tunnel, `chat-connection.vabobd.top`) | REST API + WebSocket realtime + media worker. **This is the implemented part.** |
 
-Shared infra: Neon Postgres (Singapore, source of truth), Cloudflare R2
+Shared infra: Supabase Postgres (source of truth), Cloudflare R2
 (images), Redis (internal only, realtime coordination), Brevo (email).
 
 ## Quick start

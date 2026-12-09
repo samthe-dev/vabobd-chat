@@ -27,7 +27,8 @@ func New(ctx context.Context, databaseURL string) (*Store, error) {
 	if err != nil {
 		return nil, fmt.Errorf("parse DATABASE_URL: %w", err)
 	}
-	// Small pool: long-lived home server, Neon overseas (§2). Keep hot-path
+	// Small pool: long-lived home server, Postgres overseas (Supabase, §2).
+	// Keep hot-path
 	// round trips minimal; the pool is deliberately small.
 	cfg.MaxConns = 10
 	cfg.MinConns = 2

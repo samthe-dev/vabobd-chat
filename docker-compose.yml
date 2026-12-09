@@ -1,5 +1,5 @@
 # vabobd chat — Docker Compose (home server, Linux Mint).
-# Go backend + Redis. Postgres is Neon (remote), media is Cloudflare R2,
+# Go backend + Redis. Postgres is Supabase (remote), media is Cloudflare R2,
 # email is Brevo. Secrets come from .env at the repo root (never committed).
 services:
   vabobd-chat-go:

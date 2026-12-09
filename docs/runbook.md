@@ -4,7 +4,8 @@
 
 1. On the home server (Linux Mint), clone `samthe-dev/vabobd-chat`.
 2. Copy `apps/backend/.env.example` to `.env` at the repo root and fill
-   in: `DATABASE_URL` (Neon, Singapore, **scale-to-zero disabled**),
+   in: `DATABASE_URL` (Supabase, session-pooler URL — see
+   `apps/backend/.env.example`),
    `REDIS_PASSWORD`, `JWT_SECRET`, `R2_*`, `BREVO_API_KEY`,
    `VAPID_PUBLIC_KEY` / `VAPID_PRIVATE_KEY`, `TUNNEL_TOKEN`.
 3. Set up the named Cloudflare Tunnel once:
@@ -36,8 +37,8 @@
 - **Container crash**: `docker compose ps`, `docker compose logs
   vabobd-chat-go`, then `docker compose up -d` (restart policy
   normally handles this).
-- **Postgres (Neon) down**: `/readyz` returns 503; the server refuses
-  to serve. Neon handles Postgres backups — check the plan's retention.
+- **Postgres (Supabase) down**: `/readyz` returns 503; the server refuses
+  to serve. Supabase handles Postgres backups — check the plan's retention.
 - **Redis down**: `/readyz` returns 503. Redis holds only expirable /
   reconstructible state (tickets, presence, rate limits, caches,
   idempotency keys); restart Redis and the service recovers. No Redis
