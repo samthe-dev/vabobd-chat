@@ -68,6 +68,23 @@ function relativeLastSeen(iso: string): string {
   return `last seen ${new Date(iso).toLocaleDateString()}`;
 }
 
+// WhatsApp-style receipt ticks: one tick for sent, two for delivered, two for read.
+function ReceiptTicks({ kind }: { kind: string }) {
+  if (kind === "sent") {
+    return (
+      <svg viewBox="0 0 16 12" width="14" height="10" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" aria-label="sent">
+        <path d="m2 6.5 3 3L11 2.5" />
+      </svg>
+    );
+  }
+  return (
+    <svg viewBox="0 0 20 12" width="17" height="10" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" aria-label={kind === "read" ? "read" : "delivered"}>
+      <path d="m1.5 6.5 3 3L10.5 2.5" />
+      <path d="m8 6.5 3 3L17 2.5" />
+    </svg>
+  );
+}
+
 export default function ChatScreen() {
   const { user, refresh, logout } = useAuth();
   const router = useRouter();
@@ -989,7 +1006,9 @@ export default function ChatScreen() {
                             <div className="msg-foot">
                               <span>{timeOf(msg.created_at)}</span>
                               {receipt ? (
-                                <span className={`msg-receipt${receipt === "read" ? " is-read" : ""}`}>{receipt}</span>
+                                <span className={`msg-receipt${receipt === "read" ? " is-read" : ""}`}>
+                                  <ReceiptTicks kind={receipt} />
+                                </span>
                               ) : msg.state === "sending" ? (
                                 <span className="msg-receipt">sending</span>
                               ) : null}

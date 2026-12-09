@@ -434,8 +434,8 @@
   font-variant-numeric: tabular-nums;
 }
 
-.msg .msg-receipt { color: var(--neutral-400); }
-.msg .msg-receipt.is-read { color: var(--neutral-300); }
+.msg .msg-receipt { display: inline-flex; align-items: center; color: var(--neutral-400); }
+.msg .msg-receipt.is-read { color: var(--neutral-white); }
 
 .msg-deleted {
   font-size: var(--text-sm);
