@@ -21,6 +21,23 @@ pnpm dev          # @vabobd/web on http://localhost:3000
 docker compose up --build
 ```
 
+## Redeploy (backend)
+
+Backend image is built and pushed to GHCR (`ghcr.io/samthe-dev/vabobd-chat-backend:latest`)
+by CI on every push to `main`. On the home server, two redeploy paths:
+
+```bash
+# Pull the fresh image from GHCR (default path)
+./scripts/redeploy.sh pull
+
+# Build locally from apps/backend (no CI dependency)
+./scripts/redeploy.sh build
+```
+
+Both recreate the `vabobd-chat-go` container and wait for its healthcheck.
+Plain `docker compose up -d` does **not** pull a newer image (default
+`pull_policy: missing`), so use the script — or `docker compose pull` first.
+
 ## Docs
 
 - Requirements (locked, source of truth): `~/workspace/user/files/REQUIREMENTS.md`

@@ -6,7 +6,7 @@
 //
 // TODO: push handling (Web Push) + full chat UI are the next step.
 
-const CACHE_NAME = "vabobd-chat-shell-v1";
+const CACHE_NAME = "vabobd-chat-shell-v2";
 const SHELL_URLS = ["/", "/manifest.webmanifest"];
 
 self.addEventListener("install", (event) => {
@@ -39,18 +39,17 @@ self.addEventListener("fetch", (event) => {
     return;
   }
 
-  // Cache-first only for the static app shell; everything else goes to network.
+  // Network-first for the static app shell: fresh build wins, cache is the
+  // offline fallback. Everything else goes straight to network.
   if (SHELL_URLS.includes(url.pathname)) {
     event.respondWith(
-      caches.match(event.request).then(
-        (cached) =>
-          cached ??
-          fetch(event.request).then((response) => {
-            const copy = response.clone();
-            caches.open(CACHE_NAME).then((cache) => cache.put(event.request, copy));
-            return response;
-          }),
-      ),
+      fetch(event.request)
+        .then((response) => {
+          const copy = response.clone();
+          caches.open(CACHE_NAME).then((cache) => cache.put(event.request, copy));
+          return response;
+        })
+        .catch(() => caches.match(event.request).then((cached) => cached ?? Response.error())),
     );
   }
 });

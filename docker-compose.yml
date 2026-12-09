@@ -5,6 +5,12 @@ services:
   vabobd-chat-go:
     container_name: vabobd-chat-go
     image: ghcr.io/samthe-dev/vabobd-chat-backend:latest
+    # Local build path: `docker compose build` tags the built image with the
+    # ghcr.io name above (built locally, not pushed). Pull path: redeploy via
+    # scripts/redeploy.sh pull — see docs/runbook.md.
+    build:
+      context: ./apps/backend
+      dockerfile: Dockerfile
     restart: unless-stopped
     # Published only on loopback; Cloudflare Tunnel (named tunnel) maps
     # chat-connection.vabobd.top to this service on 8567.
