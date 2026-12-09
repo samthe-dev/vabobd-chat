@@ -823,8 +823,10 @@ export default function ChatScreen() {
           {active ? (
             <>
               <header className="thread-head">
-                <button type="button" className="back-link" onClick={() => setActiveId(null)}>
-                  Back
+                <button type="button" className="back-link" onClick={() => setActiveId(null)} aria-label="Back">
+                  <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                    <path d="m15 18-6-6 6-6" />
+                  </svg>
                 </button>
                 <h2 className="thread-name">{nameOf(otherId!, active.other_name)}</h2>
                 {active.status === "accepted" ? (
