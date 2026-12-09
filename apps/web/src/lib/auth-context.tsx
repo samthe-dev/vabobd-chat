@@ -16,6 +16,8 @@ type AuthContextValue = {
   // Access token lives in memory only (REQUIREMENTS §4) — never localStorage.
   accessToken: string | null;
   ready: boolean;
+  // Silent refresh; returns the new access token or null.
+  refresh: () => Promise<string | null>;
   // Calls the API with the current token; on 401 refreshes once and retries.
   authFetch: <T>(path: string) => Promise<T>;
   login: (identifier: string, password: string) => Promise<void>;
@@ -100,7 +102,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   return (
     <AuthContext.Provider
-      value={{ user, accessToken, ready, authFetch, login, signup, logout }}
+      value={{ user, accessToken, ready, refresh, authFetch, login, signup, logout }}
     >
       {children}
     </AuthContext.Provider>

@@ -17,6 +17,9 @@ apps/web/.next/
 apps/web/out/
 apps/web/node_modules/
 
+# Hallmark design sweeps (log + screenshots)
+.hallmark/
+
 # Local notes
 REQUIREMENTS.md
 
