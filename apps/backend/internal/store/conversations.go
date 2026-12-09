@@ -139,13 +139,19 @@ func (s *Store) OtherMember(ctx context.Context, convID, userID uuid.UUID) (uuid
 func (s *Store) ListConversations(ctx context.Context, userID uuid.UUID) ([]Conversation, error) {
 	rows, err := s.Pool.Query(ctx,
 		`SELECT c.id, c.direct_key, c.status, c.initiator_id, c.last_seq, c.created_at,
-		        m.user_id AS other_id, u.display_name AS other_name
+		        m.user_id AS other_id, u.display_name AS other_name,
+		        lm.body, lm.created_at, lm.sender_id, (lm.deleted_at IS NOT NULL)
 		   FROM conversations c
 		   JOIN conversation_members cm ON cm.conversation_id = c.id AND cm.user_id = $1
 		   JOIN conversation_members m ON m.conversation_id = c.id AND m.user_id <> $1
 		   JOIN users u ON u.id = m.user_id
+		   LEFT JOIN LATERAL (
+		     SELECT msg.body, msg.created_at, msg.sender_id, msg.deleted_at
+		       FROM messages msg WHERE msg.conversation_id = c.id
+		      ORDER BY msg.seq DESC LIMIT 1
+		   ) lm ON TRUE
 		  WHERE NOT (c.status = 'declined' AND c.initiator_id <> $1)
-		  ORDER BY c.created_at DESC`, userID)
+		  ORDER BY COALESCE(lm.created_at, c.created_at) DESC`, userID)
 	if err != nil {
 		return nil, err
 	}
@@ -153,7 +159,8 @@ func (s *Store) ListConversations(ctx context.Context, userID uuid.UUID) ([]Conv
 	var out []Conversation
 	for rows.Next() {
 		var c Conversation
-		if err := rows.Scan(&c.ID, &c.DirectKey, &c.Status, &c.InitiatorID, &c.LastSeq, &c.CreatedAt, &c.OtherUserID, &c.OtherName); err != nil {
+		if err := rows.Scan(&c.ID, &c.DirectKey, &c.Status, &c.InitiatorID, &c.LastSeq, &c.CreatedAt,
+			&c.OtherUserID, &c.OtherName, &c.LastBody, &c.LastAt, &c.LastSenderID, &c.LastDeleted); err != nil {
 			return nil, err
 		}
 		out = append(out, c)

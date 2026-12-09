@@ -103,14 +103,18 @@ type PublicUser struct {
 }
 
 type Conversation struct {
-	ID          uuid.UUID `json:"id"`
-	DirectKey   string    `json:"-"`
-	Status      string    `json:"status"`
-	InitiatorID uuid.UUID `json:"initiator_id"`
-	LastSeq     int64     `json:"last_seq"`
-	CreatedAt   time.Time `json:"created_at"`
-	OtherUserID uuid.UUID `json:"other_user_id,omitempty"`
-	OtherName   string    `json:"other_name,omitempty"`
+	ID           uuid.UUID  `json:"id"`
+	DirectKey    string     `json:"-"`
+	Status       string     `json:"status"`
+	InitiatorID  uuid.UUID  `json:"initiator_id"`
+	LastSeq      int64      `json:"last_seq"`
+	CreatedAt    time.Time  `json:"created_at"`
+	OtherUserID  uuid.UUID  `json:"other_user_id,omitempty"`
+	OtherName    string     `json:"other_name,omitempty"`
+	LastBody     *string    `json:"last_body,omitempty"`
+	LastAt       *time.Time `json:"last_at,omitempty"`
+	LastSenderID *uuid.UUID `json:"last_sender_id,omitempty"`
+	LastDeleted  bool       `json:"last_deleted,omitempty"`
 }
 
 type Member struct {

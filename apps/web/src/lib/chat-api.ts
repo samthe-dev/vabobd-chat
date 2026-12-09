@@ -10,6 +10,10 @@ export type Conversation = {
   created_at: string;
   other_user_id: string;
   other_name?: string;
+  last_body?: string;
+  last_at?: string;
+  last_sender_id?: string;
+  last_deleted?: boolean;
 };
 
 export type Attachment = {

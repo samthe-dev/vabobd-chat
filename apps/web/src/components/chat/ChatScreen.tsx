@@ -730,6 +730,13 @@ export default function ChatScreen() {
               const unread = unreadOf(conv);
               const pendingIn = conv.status === "pending" && conv.initiator_id !== user!.user_id;
               const pendingOut = conv.status === "pending" && conv.initiator_id === user!.user_id;
+              const previewBody = last
+                ? last.deleted
+                  ? "Message deleted"
+                  : last.body ?? "Photo"
+                : conv.last_deleted
+                  ? "Message deleted"
+                  : conv.last_body ?? "";
               return (
                 <button
                   type="button"
@@ -745,15 +752,14 @@ export default function ChatScreen() {
                         ? "Message request"
                         : pendingOut
                           ? "Awaiting reply"
-                          : last
-                            ? last.deleted
-                              ? "Message deleted"
-                              : last.body ?? "Photo"
-                            : ""}
+                          : previewBody &&
+                              (conv.last_sender_id === user!.user_id || last?.sender_id === user!.user_id)
+                            ? `You: ${previewBody}`
+                            : previewBody}
                     </span>
                   </span>
                   <span className="conv-side">
-                    <span className="conv-time">{timeOf(last?.created_at ?? conv.created_at)}</span>
+                    <span className="conv-time">{timeOf(last?.created_at ?? conv.last_at ?? conv.created_at)}</span>
                     {unread > 0 ? <span className="unread-badge">{unread}</span> : null}
                   </span>
                   {pendingIn ? (
