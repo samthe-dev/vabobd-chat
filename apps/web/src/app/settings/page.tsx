@@ -22,7 +22,6 @@ export default function SettingsPage() {
   const router = useRouter();
 
   const [name, setName] = useState("");
-  const [presence, setPresence] = useState(true);
   const [busy, setBusy] = useState(false);
   const [saved, setSaved] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -35,7 +34,6 @@ export default function SettingsPage() {
   useEffect(() => {
     if (user) {
       setName(user.display_name);
-      setPresence(user.show_presence);
     }
   }, [user]);
 
@@ -49,7 +47,7 @@ export default function SettingsPage() {
     );
   }
 
-  const dirty = name.trim() !== user.display_name || presence !== user.show_presence;
+  const dirty = name.trim() !== user.display_name;
 
   const save = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -60,7 +58,6 @@ export default function SettingsPage() {
     try {
       const updated = await api.updateMe(accessToken, {
         display_name: name.trim(),
-        show_presence: presence,
       });
       setUser(updated);
       setSaved(true);
@@ -72,7 +69,6 @@ export default function SettingsPage() {
           try {
             const updated = await api.updateMe(next, {
               display_name: name.trim(),
-              show_presence: presence,
             });
             setUser(updated);
             setSaved(true);
@@ -215,19 +211,6 @@ export default function SettingsPage() {
           </div>
           <hr className="field-hair" />
 
-          <div className="field-block">
-            <label className="field-label" htmlFor="show-presence">
-              <input
-                id="show-presence"
-                type="checkbox"
-                checked={presence}
-                onChange={(e) => setPresence(e.target.checked)}
-              />
-              {" "}Show last seen
-            </label>
-            <span className="field-hint">Contacts see when you were last online.</span>
-          </div>
-
           {error ? <p className="settings-error">{error}</p> : null}
 
           <div className="settings-actions">
@@ -239,7 +222,6 @@ export default function SettingsPage() {
               className="btn-secondary"
               onClick={() => {
                 setName(user.display_name);
-                setPresence(user.show_presence);
               }}
               disabled={!dirty || busy}
             >
