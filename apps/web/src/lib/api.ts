@@ -98,4 +98,10 @@ export const api = {
   me(token: string) {
     return apiRequest<User>("/v1/me", { token });
   },
+  updateMe(
+    token: string,
+    body: { display_name?: string; show_presence?: boolean },
+  ) {
+    return apiRequest<User>("/v1/me", { method: "PATCH", token, body });
+  },
 };
