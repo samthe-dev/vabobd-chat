@@ -78,9 +78,9 @@ function ReceiptTicks({ kind }: { kind: string }) {
     );
   }
   return (
-    <svg viewBox="0 0 20 12" width="17" height="10" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" aria-label={kind === "read" ? "read" : "delivered"}>
-      <path d="m1.5 6.5 3 3L10.5 2.5" />
-      <path d="m8 6.5 3 3L17 2.5" />
+    <svg viewBox="0 0 22 12" width="18" height="10" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" aria-label={kind === "read" ? "read" : "delivered"}>
+      <path d="m2 7 3 3L10 3.5" />
+      <path d="m11 7 3 3L19 3.5" />
     </svg>
   );
 }
