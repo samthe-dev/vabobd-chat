@@ -111,7 +111,7 @@ func (c *Client) Get(ctx context.Context, key string) ([]byte, error) {
 	req.Header.Set("X-Amz-Content-Sha256", hex.EncodeToString(payloadHash[:]))
 	canonicalRequest := "GET\n/" + c.Bucket + "/" + key + "\n\nhost:" + req.Host + "\n" +
 		"x-amz-content-sha256:" + hex.EncodeToString(payloadHash[:]) + "\n" +
-		"x-amz-date:" + amzDate + "\n" +
+		"x-amz-date:" + amzDate + "\n\n" +
 		"host;x-amz-content-sha256;x-amz-date\n" + hex.EncodeToString(payloadHash[:])
 	scope := dateStamp + "/auto/s3/aws4_request"
 	hash := sha256.Sum256([]byte(canonicalRequest))
@@ -148,7 +148,7 @@ func (c *Client) Put(ctx context.Context, key, contentType string, body []byte) 
 		"content-type:" + contentType + "\n" +
 		"host:" + req.Host + "\n" +
 		"x-amz-content-sha256:" + hex.EncodeToString(payloadHash[:]) + "\n" +
-		"x-amz-date:" + amzDate + "\n" +
+		"x-amz-date:" + amzDate + "\n\n" +
 		"content-type;host;x-amz-content-sha256;x-amz-date\n" + hex.EncodeToString(payloadHash[:])
 	scope := dateStamp + "/auto/s3/aws4_request"
 	hash := sha256.Sum256([]byte(canonicalRequest))
@@ -182,7 +182,7 @@ func (c *Client) Delete(ctx context.Context, key string) error {
 	req.Header.Set("X-Amz-Content-Sha256", hex.EncodeToString(payloadHash[:]))
 	canonicalRequest := "DELETE\n/" + c.Bucket + "/" + key + "\n\nhost:" + req.Host + "\n" +
 		"x-amz-content-sha256:" + hex.EncodeToString(payloadHash[:]) + "\n" +
-		"x-amz-date:" + amzDate + "\n" +
+		"x-amz-date:" + amzDate + "\n\n" +
 		"host;x-amz-content-sha256;x-amz-date\n" + hex.EncodeToString(payloadHash[:])
 	scope := dateStamp + "/auto/s3/aws4_request"
 	hash := sha256.Sum256([]byte(canonicalRequest))
