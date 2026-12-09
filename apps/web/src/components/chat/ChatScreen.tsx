@@ -640,7 +640,15 @@ export default function ChatScreen() {
       <div className={`chat-layout${activeId ? " thread-open" : ""}`}>
         <nav className="rail" aria-label="Conversations">
           <div className="rail-head">
-            <h2 className="rail-title">Chats</h2>
+            <h2 className="rail-title">
+              Chats
+              <span className="rail-actions">
+                <a className="quiet-link" href="/settings">Settings</a>
+                <button type="button" className="quiet-link" onClick={() => void logout().then(() => router.replace("/login"))}>
+                  Log out
+                </button>
+              </span>
+            </h2>
             {verified ? (
               <form className="search-field" onSubmit={runSearch}>
                 <label className="visually-hidden" htmlFor="username-search">Find a friend by username</label>
