@@ -45,11 +45,14 @@ func env(key, def string) string {
 	return def
 }
 
-// splitOrigins parses a comma-separated ALLOWED_ORIGIN value.
+// splitOrigins parses a comma-separated ALLOWED_ORIGIN value. Trailing
+// slashes are stripped: browsers send origins without one (https://x.com),
+// and the checks are exact string matches.
 func splitOrigins(v string) []string {
 	var out []string
 	for _, p := range strings.Split(v, ",") {
-		if p = strings.TrimSpace(p); p != "" {
+		p = strings.TrimRight(strings.TrimSpace(p), "/")
+		if p != "" {
 			out = append(out, p)
 		}
 	}
