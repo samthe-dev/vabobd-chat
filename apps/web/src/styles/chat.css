@@ -838,7 +838,7 @@
   .back-link { display: block; }
   .msg { max-width: 85%; }
   .msg-list { padding-inline: var(--space-md); }
-  .settings-shell { grid-template-columns: minmax(0, 1fr); }
+  .settings-shell { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto minmax(0, 1fr); }
   .settings-rail { border-right: 0; border-bottom: 1px solid var(--border-subtle); }
 }
 
