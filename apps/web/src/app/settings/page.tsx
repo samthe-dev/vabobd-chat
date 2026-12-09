@@ -304,9 +304,9 @@ export default function SettingsPage() {
           <hr className="field-hair" />
 
           <div className="field-block">
-            <span className="field-label">Phone</span>
+            <span className="field-label">Email</span>
             <input type="text" value={user.email} disabled readOnly aria-label="Email" />
-            <span className="field-hint">Verified. Hidden from your contacts.</span>
+            <span className="field-hint">{user.email_verified ? "Verified. Hidden from your contacts." : "Not verified yet."}</span>
           </div>
           <hr className="field-hair" />
 
