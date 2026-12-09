@@ -110,6 +110,15 @@ export default function ChatScreen() {
   const [reportReason, setReportReason] = useState("");
   const [draft, setDraft] = useState("");
   const [sendBusy, setSendBusy] = useState(false);
+  const [msgMenu, setMsgMenu] = useState<{ msg: ChatMessage; deletableEveryone: boolean } | null>(null);
+
+  const pressTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const clearPress = useCallback(() => {
+    if (pressTimer.current) {
+      clearTimeout(pressTimer.current);
+      pressTimer.current = null;
+    }
+  }, []);
 
   const socketRef = useRef<ChatSocket | null>(null);
   const activeIdRef = useRef<string | null>(null);
@@ -970,10 +979,21 @@ export default function ChatScreen() {
                     : "";
                   const deletableEveryone =
                     own && Date.now() - new Date(msg.created_at).getTime() < 48 * 3600 * 1000;
+                  const canDelete = own && socketStatus === "open";
+                  const openMenu = () => {
+                    if (canDelete) setMsgMenu({ msg, deletableEveryone });
+                  };
                   return (
                     <div key={msg.id}>
                       {showDay ? <div className="day">{dayOf(msg.created_at)}</div> : null}
-                      <div className={`msg ${own ? "own" : "other"}${msg.state === "failed" ? " is-failed" : ""}`}>
+                      <div
+                        className={`msg ${own ? "own" : "other"}${msg.state === "failed" ? " is-failed" : ""}`}
+                        onContextMenu={canDelete ? (e) => { e.preventDefault(); openMenu(); } : undefined}
+                        onTouchStart={canDelete ? () => { clearPress(); pressTimer.current = setTimeout(openMenu, 500); } : undefined}
+                        onTouchEnd={clearPress}
+                        onTouchMove={clearPress}
+                        onTouchCancel={clearPress}
+                      >
                         {msg.deleted ? (
                           <p className="msg-deleted">This message was deleted.</p>
                         ) : (
@@ -1015,26 +1035,6 @@ export default function ChatScreen() {
                                 <span className="msg-receipt">sending</span>
                               ) : null}
                             </div>
-                            {own && socketStatus === "open" ? (
-                              <div className="msg-tools">
-                                {deletableEveryone ? (
-                                  <button
-                                    type="button"
-                                    className="quiet-link"
-                                    onClick={() => deleteMessage(msg, "everyone")}
-                                  >
-                                    Delete for everyone
-                                  </button>
-                                ) : null}
-                                <button
-                                  type="button"
-                                  className="quiet-link"
-                                  onClick={() => deleteMessage(msg, "me")}
-                                >
-                                  Delete for me
-                                </button>
-                              </div>
-                            ) : null}
                           </>
                         )}
                       </div>
@@ -1083,6 +1083,41 @@ export default function ChatScreen() {
                   <p className="conv-tag">{canSend.why || "Sending is locked for this conversation."}</p>
                 )}
               </footer>
+
+              {msgMenu ? (
+                <div className="msg-menu-overlay" onClick={() => setMsgMenu(null)}>
+                  <div className="msg-menu" onClick={(e) => e.stopPropagation()}>
+                    <p className="msg-menu-preview">
+                      {msgMenu.msg.deleted
+                        ? "Deleted message"
+                        : msgMenu.msg.body ?? "Photo"}
+                    </p>
+                    {msgMenu.deletableEveryone ? (
+                      <button
+                        type="button"
+                        className="msg-menu-item is-destructive"
+                        onClick={() => { deleteMessage(msgMenu.msg, "everyone"); setMsgMenu(null); }}
+                      >
+                        Delete for everyone
+                      </button>
+                    ) : null}
+                    <button
+                      type="button"
+                      className="msg-menu-item is-destructive"
+                      onClick={() => { deleteMessage(msgMenu.msg, "me"); setMsgMenu(null); }}
+                    >
+                      Delete for me
+                    </button>
+                    <button
+                      type="button"
+                      className="msg-menu-item is-cancel"
+                      onClick={() => setMsgMenu(null)}
+                    >
+                      Cancel
+                    </button>
+                  </div>
+                </div>
+              ) : null}
             </>
           ) : (
             <div className="thread-state">

@@ -443,25 +443,64 @@
   font-style: normal;
 }
 
-.msg .msg-tools {
-  display: flex;
-  gap: var(--space-sm);
-  justify-content: flex-end;
-  margin-top: var(--space-3xs);
-  opacity: 0;
-  transition: opacity var(--dur-micro) var(--ease-out);
-}
-
-.msg:hover .msg-tools,
-.msg:focus-within .msg-tools { opacity: 1; }
-
-/* Touch has no hover; the delete controls stay reachable. */
-@media (hover: none) {
-  .msg .msg-tools { opacity: 1; }
-}
+/* Long-press / right-click opens the delete menu; suppress the touch callout. */
+.msg-list { -webkit-touch-callout: none; }
 
 .msg.own.is-failed { box-shadow: 0 0 0 1px var(--color-error); }
 .msg .msg-failed-note { color: #ff8a80; font-family: var(--font-ui); font-size: 0.625rem; }
+
+/* ---- message action sheet (long-press / right-click) ---- */
+
+.msg-menu-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 50;
+  display: grid;
+  place-items: end center;
+  padding: var(--space-md);
+  background: rgba(21, 21, 21, 0.45);
+}
+
+.msg-menu {
+  width: min(320px, 100%);
+  display: grid;
+  background: var(--neutral-white);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-card);
+  overflow: hidden;
+}
+
+.msg-menu-preview {
+  margin: 0;
+  padding: var(--space-sm) var(--space-md);
+  font-size: var(--text-sm);
+  color: var(--neutral-500);
+  border-bottom: 1px solid var(--border-subtle);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.msg-menu-item {
+  min-height: 44px;
+  padding: 0 var(--space-md);
+  background: none;
+  border: 0;
+  border-bottom: 1px solid var(--border-subtle);
+  font-family: var(--font-ui);
+  font-size: var(--text-md);
+  color: var(--tone-strong);
+  text-align: center;
+  cursor: pointer;
+}
+
+.msg-menu-item.is-destructive { color: var(--color-error); }
+.msg-menu-item.is-cancel { border-bottom: 0; font-weight: 500; }
+.msg-menu-item:hover { background: var(--neutral-100); }
+
+@media (min-width: 60.0625rem) {
+  .msg-menu-overlay { place-items: center; }
+}
 
 /* ---- composer ---- */
 
