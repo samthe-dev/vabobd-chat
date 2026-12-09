@@ -10,6 +10,8 @@ export type Conversation = {
   created_at: string;
   other_user_id: string;
   other_name?: string;
+  other_read_seq?: number;
+  other_delivered_seq?: number;
   last_body?: string;
   last_at?: string;
   last_sender_id?: string;

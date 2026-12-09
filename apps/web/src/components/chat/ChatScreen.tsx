@@ -68,6 +68,23 @@ function relativeLastSeen(iso: string): string {
   return `last seen ${new Date(iso).toLocaleDateString()}`;
 }
 
+// WhatsApp-style receipt ticks: one tick for sent, two for delivered, two for read.
+function ReceiptTicks({ kind }: { kind: string }) {
+  if (kind === "sent") {
+    return (
+      <svg viewBox="0 0 16 12" width="14" height="10" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" aria-label="sent">
+        <path d="m2 6.5 3 3L11 2.5" />
+      </svg>
+    );
+  }
+  return (
+    <svg viewBox="0 0 22 12" width="18" height="10" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" aria-label={kind === "read" ? "read" : "delivered"}>
+      <path d="m2 7 3 3L10 3.5" />
+      <path d="m11 7 3 3L19 3.5" />
+    </svg>
+  );
+}
+
 export default function ChatScreen() {
   const { user, refresh, logout } = useAuth();
   const router = useRouter();
@@ -93,6 +110,15 @@ export default function ChatScreen() {
   const [reportReason, setReportReason] = useState("");
   const [draft, setDraft] = useState("");
   const [sendBusy, setSendBusy] = useState(false);
+  const [msgMenu, setMsgMenu] = useState<{ msg: ChatMessage; deletableEveryone: boolean } | null>(null);
+
+  const pressTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const clearPress = useCallback(() => {
+    if (pressTimer.current) {
+      clearTimeout(pressTimer.current);
+      pressTimer.current = null;
+    }
+  }, []);
 
   const socketRef = useRef<ChatSocket | null>(null);
   const activeIdRef = useRef<string | null>(null);
@@ -116,6 +142,25 @@ export default function ChatScreen() {
     },
     [patchState],
   );
+
+  // Conversations carry the other member's read counters; seed receipts from
+  // them so sent/delivered/read is correct right after a reload (§6).
+  const applyReceiptsFromConvs = useCallback((list: Conversation[]) => {
+    setReceipts((prev) => {
+      const next = { ...prev };
+      for (const c of list) {
+        const delivered = c.other_delivered_seq ?? 0;
+        const read = c.other_read_seq ?? 0;
+        if (!delivered && !read) continue;
+        const cur = next[c.id] ?? { delivered: 0, read: 0 };
+        next[c.id] = {
+          delivered: Math.max(cur.delivered, delivered),
+          read: Math.max(cur.read, read),
+        };
+      }
+      return next;
+    });
+  }, []);
 
   const markRead = useCallback(
     (convId: string, seq: number) => {
@@ -191,14 +236,17 @@ export default function ChatScreen() {
         case "receipt.delivered":
         case "receipt.read": {
           const { conversation_id, up_to_seq } = p as { conversation_id: string; up_to_seq: number };
-          setReceipts((prev) => ({
-            ...prev,
-            [conversation_id]: {
-              delivered:
-                event.type === "receipt.delivered" ? up_to_seq : prev[conversation_id]?.delivered ?? 0,
-              read: event.type === "receipt.read" ? up_to_seq : prev[conversation_id]?.read ?? 0,
-            },
-          }));
+          setReceipts((prev) => {
+            const cur = prev[conversation_id] ?? { delivered: 0, read: 0 };
+            return {
+              ...prev,
+              [conversation_id]: {
+                delivered:
+                  event.type === "receipt.delivered" ? Math.max(cur.delivered, up_to_seq) : cur.delivered,
+                read: event.type === "receipt.read" ? Math.max(cur.read, up_to_seq) : cur.read,
+              },
+            };
+          });
           break;
         }
         case "typing": {
@@ -230,6 +278,7 @@ export default function ChatScreen() {
           };
           if (Array.isArray(conversations)) {
             setConvs((prev) => mergeConversations(prev, conversations));
+            applyReceiptsFromConvs(conversations);
           }
           if (Array.isArray(synced)) {
             setMessages((prev) => {
@@ -290,6 +339,7 @@ export default function ChatScreen() {
     try {
       const { conversations } = await api.listConversations();
       setConvs(conversations);
+      applyReceiptsFromConvs(conversations);
       setRailStatus("ready");
     } catch (err) {
       setRailStatus("error");
@@ -640,7 +690,15 @@ export default function ChatScreen() {
       <div className={`chat-layout${activeId ? " thread-open" : ""}`}>
         <nav className="rail" aria-label="Conversations">
           <div className="rail-head">
-            <h2 className="rail-title">Chats</h2>
+            <h2 className="rail-title">
+              Chats
+              <span className="rail-actions">
+                <a className="quiet-link" href="/settings">Settings</a>
+                <button type="button" className="quiet-link" onClick={() => void logout().then(() => router.replace("/login"))}>
+                  Log out
+                </button>
+              </span>
+            </h2>
             {verified ? (
               <form className="search-field" onSubmit={runSearch}>
                 <label className="visually-hidden" htmlFor="username-search">Find a friend by username</label>
@@ -798,8 +856,10 @@ export default function ChatScreen() {
           {active ? (
             <>
               <header className="thread-head">
-                <button type="button" className="back-link" onClick={() => setActiveId(null)}>
-                  Back
+                <button type="button" className="back-link" onClick={() => setActiveId(null)} aria-label="Back">
+                  <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                    <path d="m15 18-6-6 6-6" />
+                  </svg>
                 </button>
                 <h2 className="thread-name">{nameOf(otherId!, active.other_name)}</h2>
                 {active.status === "accepted" ? (
@@ -943,10 +1003,21 @@ export default function ChatScreen() {
                     : "";
                   const deletableEveryone =
                     own && Date.now() - new Date(msg.created_at).getTime() < 48 * 3600 * 1000;
+                  const canDelete = own && socketStatus === "open";
+                  const openMenu = () => {
+                    if (canDelete) setMsgMenu({ msg, deletableEveryone });
+                  };
                   return (
                     <div key={msg.id}>
                       {showDay ? <div className="day">{dayOf(msg.created_at)}</div> : null}
-                      <div className={`msg ${own ? "own" : "other"}${msg.state === "failed" ? " is-failed" : ""}`}>
+                      <div
+                        className={`msg ${own ? "own" : "other"}${msg.state === "failed" ? " is-failed" : ""}`}
+                        onContextMenu={canDelete ? (e) => { e.preventDefault(); openMenu(); } : undefined}
+                        onTouchStart={canDelete ? () => { clearPress(); pressTimer.current = setTimeout(openMenu, 500); } : undefined}
+                        onTouchEnd={clearPress}
+                        onTouchMove={clearPress}
+                        onTouchCancel={clearPress}
+                      >
                         {msg.deleted ? (
                           <p className="msg-deleted">This message was deleted.</p>
                         ) : (
@@ -981,31 +1052,13 @@ export default function ChatScreen() {
                             <div className="msg-foot">
                               <span>{timeOf(msg.created_at)}</span>
                               {receipt ? (
-                                <span className={`msg-receipt${receipt === "read" ? " is-read" : ""}`}>{receipt}</span>
+                                <span className={`msg-receipt${receipt === "read" ? " is-read" : ""}`}>
+                                  <ReceiptTicks kind={receipt} />
+                                </span>
                               ) : msg.state === "sending" ? (
                                 <span className="msg-receipt">sending</span>
                               ) : null}
                             </div>
-                            {own && socketStatus === "open" ? (
-                              <div className="msg-tools">
-                                {deletableEveryone ? (
-                                  <button
-                                    type="button"
-                                    className="quiet-link"
-                                    onClick={() => deleteMessage(msg, "everyone")}
-                                  >
-                                    Delete for everyone
-                                  </button>
-                                ) : null}
-                                <button
-                                  type="button"
-                                  className="quiet-link"
-                                  onClick={() => deleteMessage(msg, "me")}
-                                >
-                                  Delete for me
-                                </button>
-                              </div>
-                            ) : null}
                           </>
                         )}
                       </div>
@@ -1054,6 +1107,41 @@ export default function ChatScreen() {
                   <p className="conv-tag">{canSend.why || "Sending is locked for this conversation."}</p>
                 )}
               </footer>
+
+              {msgMenu ? (
+                <div className="msg-menu-overlay" onClick={() => setMsgMenu(null)}>
+                  <div className="msg-menu" onClick={(e) => e.stopPropagation()}>
+                    <p className="msg-menu-preview">
+                      {msgMenu.msg.deleted
+                        ? "Deleted message"
+                        : msgMenu.msg.body ?? "Photo"}
+                    </p>
+                    {msgMenu.deletableEveryone ? (
+                      <button
+                        type="button"
+                        className="msg-menu-item is-destructive"
+                        onClick={() => { deleteMessage(msgMenu.msg, "everyone"); setMsgMenu(null); }}
+                      >
+                        Delete for everyone
+                      </button>
+                    ) : null}
+                    <button
+                      type="button"
+                      className="msg-menu-item is-destructive"
+                      onClick={() => { deleteMessage(msgMenu.msg, "me"); setMsgMenu(null); }}
+                    >
+                      Delete for me
+                    </button>
+                    <button
+                      type="button"
+                      className="msg-menu-item is-cancel"
+                      onClick={() => setMsgMenu(null)}
+                    >
+                      Cancel
+                    </button>
+                  </div>
+                </div>
+              ) : null}
             </>
           ) : (
             <div className="thread-state">

@@ -56,11 +56,13 @@
 .topbar-me .conv-avatar { width: 36px; height: 36px; font-size: var(--text-xs); }
 
 .topbar .quiet-link,
+.rail-actions .quiet-link,
 .thread-head .quiet-link,
 .thread-head .back-link {
   color: var(--neutral-500);
 }
 .topbar .quiet-link:hover,
+.rail-actions .quiet-link:hover,
 .thread-head .quiet-link:hover { color: var(--tone-strong); }
 
 .chat-layout {
@@ -105,6 +107,10 @@
   display: grid;
   gap: var(--space-xs);
   padding: var(--space-md);
+}
+
+.rail-actions {
+  display: none;
 }
 
 .rail-title {
@@ -364,6 +370,9 @@
 /* A short thread hugs the composer instead of floating at the top. */
 .msg-list > :first-child { margin-top: auto; }
 
+/* Message rows are wrapped in a plain div; make the bubble align inside it. */
+.msg-list > div { display: flex; flex-direction: column; }
+
 /* day chip: pill, white, hairline border, mono label */
 .day {
   align-self: center;
@@ -425,8 +434,8 @@
   font-variant-numeric: tabular-nums;
 }
 
-.msg .msg-receipt { color: var(--neutral-400); }
-.msg .msg-receipt.is-read { color: var(--neutral-300); }
+.msg .msg-receipt { display: inline-flex; align-items: center; color: var(--neutral-400); }
+.msg .msg-receipt.is-read { color: var(--neutral-white); }
 
 .msg-deleted {
   font-size: var(--text-sm);
@@ -434,25 +443,64 @@
   font-style: normal;
 }
 
-.msg .msg-tools {
-  display: flex;
-  gap: var(--space-sm);
-  justify-content: flex-end;
-  margin-top: var(--space-3xs);
-  opacity: 0;
-  transition: opacity var(--dur-micro) var(--ease-out);
-}
-
-.msg:hover .msg-tools,
-.msg:focus-within .msg-tools { opacity: 1; }
-
-/* Touch has no hover; the delete controls stay reachable. */
-@media (hover: none) {
-  .msg .msg-tools { opacity: 1; }
-}
+/* Long-press / right-click opens the delete menu; suppress the touch callout. */
+.msg-list { -webkit-touch-callout: none; }
 
 .msg.own.is-failed { box-shadow: 0 0 0 1px var(--color-error); }
 .msg .msg-failed-note { color: #ff8a80; font-family: var(--font-ui); font-size: 0.625rem; }
+
+/* ---- message action sheet (long-press / right-click) ---- */
+
+.msg-menu-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 50;
+  display: grid;
+  place-items: end center;
+  padding: var(--space-md);
+  background: rgba(21, 21, 21, 0.45);
+}
+
+.msg-menu {
+  width: min(320px, 100%);
+  display: grid;
+  background: var(--neutral-white);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-card);
+  overflow: hidden;
+}
+
+.msg-menu-preview {
+  margin: 0;
+  padding: var(--space-sm) var(--space-md);
+  font-size: var(--text-sm);
+  color: var(--neutral-500);
+  border-bottom: 1px solid var(--border-subtle);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.msg-menu-item {
+  min-height: 44px;
+  padding: 0 var(--space-md);
+  background: none;
+  border: 0;
+  border-bottom: 1px solid var(--border-subtle);
+  font-family: var(--font-ui);
+  font-size: var(--text-md);
+  color: var(--tone-strong);
+  text-align: center;
+  cursor: pointer;
+}
+
+.msg-menu-item.is-destructive { color: var(--color-error); }
+.msg-menu-item.is-cancel { border-bottom: 0; font-weight: 500; }
+.msg-menu-item:hover { background: var(--neutral-100); }
+
+@media (min-width: 60.0625rem) {
+  .msg-menu-overlay { place-items: center; }
+}
 
 /* ---- composer ---- */
 
@@ -859,18 +907,18 @@
   background: none;
   border: 0;
   padding: 0;
-  font-family: var(--font-ui);
-  font-size: 0.625rem;
-  text-transform: uppercase;
   color: var(--neutral-500);
   cursor: pointer;
+  line-height: 0;
 }
 
 @media (max-width: 60rem) {
-  .chat-layout { grid-template-columns: minmax(0, 1fr); }
+  .topbar { display: none; }
+  .chat-layout { grid-template-columns: minmax(0, 1fr); height: 100dvh; }
+  .rail-actions { display: flex; align-items: center; gap: var(--space-md); }
   .chat-layout.thread-open .rail { display: none; }
   .chat-layout:not(.thread-open) .thread { display: none; }
-  .back-link { display: block; }
+  .back-link { display: inline-flex; }
   .msg { max-width: 85%; }
   .msg-list { padding-inline: var(--space-md); }
   .settings-shell { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto minmax(0, 1fr); }

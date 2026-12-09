@@ -140,6 +140,7 @@ func (s *Store) ListConversations(ctx context.Context, userID uuid.UUID) ([]Conv
 	rows, err := s.Pool.Query(ctx,
 		`SELECT c.id, c.direct_key, c.status, c.initiator_id, c.last_seq, c.created_at,
 		        m.user_id AS other_id, u.display_name AS other_name,
+		        m.last_read_seq, m.last_delivered_seq,
 		        lm.body, lm.created_at, lm.sender_id, (lm.deleted_at IS NOT NULL)
 		   FROM conversations c
 		   JOIN conversation_members cm ON cm.conversation_id = c.id AND cm.user_id = $1
@@ -160,7 +161,8 @@ func (s *Store) ListConversations(ctx context.Context, userID uuid.UUID) ([]Conv
 	for rows.Next() {
 		var c Conversation
 		if err := rows.Scan(&c.ID, &c.DirectKey, &c.Status, &c.InitiatorID, &c.LastSeq, &c.CreatedAt,
-			&c.OtherUserID, &c.OtherName, &c.LastBody, &c.LastAt, &c.LastSenderID, &c.LastDeleted); err != nil {
+			&c.OtherUserID, &c.OtherName, &c.OtherRead, &c.OtherDelivered,
+			&c.LastBody, &c.LastAt, &c.LastSenderID, &c.LastDeleted); err != nil {
 			return nil, err
 		}
 		out = append(out, c)
