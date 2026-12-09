@@ -370,6 +370,9 @@
 /* A short thread hugs the composer instead of floating at the top. */
 .msg-list > :first-child { margin-top: auto; }
 
+/* Message rows are wrapped in a plain div; make the bubble align inside it. */
+.msg-list > div { display: flex; flex-direction: column; }
+
 /* day chip: pill, white, hairline border, mono label */
 .day {
   align-self: center;
