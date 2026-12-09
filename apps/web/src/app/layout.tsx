@@ -10,7 +10,7 @@ export const metadata: Metadata = {
 };
 
 export const viewport = {
-  themeColor: "#111827",
+  themeColor: "#ededed",
 };
 
 export default function RootLayout({ children }: { children: ReactNode }) {
@@ -18,9 +18,8 @@ export default function RootLayout({ children }: { children: ReactNode }) {
     <html lang="en">
       <head>
         <link rel="manifest" href="/manifest.webmanifest" />
-        <link href="https://api.fontshare.com/v2/css?f[]=sentient@300,400&display=swap" rel="stylesheet" />
         <link
-          href="https://fonts.googleapis.com/css2?family=Hanken+Grotesk:wght@400&display=swap"
+          href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500&family=Geist+Mono&display=swap"
           rel="stylesheet"
         />
       </head>

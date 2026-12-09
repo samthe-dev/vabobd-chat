@@ -32,12 +32,8 @@ type ConvExtra = {
 
 const TYPING_TTL = 5000;
 
-// Muted OKLCH hues for contact avatars, picked deterministically per user id.
-const AVATAR_HUES = [190, 250, 30, 320, 150, 60];
-
+// Monochrome initials avatar per the Editorial Taste design; no per-user hues.
 function Avatar({ userId, name }: { userId: string; name: string }) {
-  const hash = Array.from(userId).reduce((h, ch) => (h * 31 + ch.charCodeAt(0)) >>> 0, 7);
-  const hue = AVATAR_HUES[hash % AVATAR_HUES.length];
   const initials =
     name
       .trim()
@@ -46,11 +42,7 @@ function Avatar({ userId, name }: { userId: string; name: string }) {
       .map((w) => w.charAt(0).toUpperCase())
       .join("") || "?";
   return (
-    <span
-      className="conv-avatar"
-      style={{ backgroundColor: `oklch(60% 0.085 ${hue})` }}
-      aria-hidden="true"
-    >
+    <span className="conv-avatar" aria-hidden="true">
       {initials}
     </span>
   );
@@ -638,7 +630,7 @@ export default function ChatScreen() {
         <a className="wordmark" href="/">vabobd chat</a>
         <div className="topbar-me">
           <Avatar userId={user!.user_id} name={user!.display_name} />
-          <span>{user!.display_name}</span>
+          <a className="quiet-link" href="/settings">Settings</a>
           <button type="button" className="quiet-link" onClick={() => void logout().then(() => router.replace("/login"))}>
             Log out
           </button>
@@ -741,7 +733,7 @@ export default function ChatScreen() {
                 <button
                   type="button"
                   key={conv.id}
-                  className={`conv-row${conv.id === activeId ? " is-selected" : ""}`}
+                  className={`conv-row${conv.id === activeId ? " is-selected" : ""}${unread > 0 ? " has-unread" : ""}`}
                   onClick={() => openConversation(conv.id)}
                 >
                   <Avatar userId={conv.other_user_id} name={nameOf(conv.other_user_id, conv.other_name)} />

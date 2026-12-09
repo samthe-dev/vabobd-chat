@@ -23,6 +23,7 @@ type AuthContextValue = {
   login: (identifier: string, password: string) => Promise<void>;
   signup: (email: string, password: string, displayName: string) => Promise<string>;
   logout: () => Promise<void>;
+  setUser: (user: User | null) => void;
 };
 
 const AuthContext = createContext<AuthContextValue | null>(null);
@@ -102,7 +103,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   return (
     <AuthContext.Provider
-      value={{ user, accessToken, ready, refresh, authFetch, login, signup, logout }}
+      value={{ user, accessToken, ready, refresh, authFetch, login, signup, logout, setUser }}
     >
       {children}
     </AuthContext.Provider>
