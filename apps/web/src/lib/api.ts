@@ -1,4 +1,6 @@
-const API_URL = process.env.NEXT_PUBLIC_API_URL ?? "http://127.0.0.1:8567";
+// Same host family as the frontend (localhost) so the SameSite=Lax refresh
+// cookie flows: 127.0.0.1 and localhost are different sites to the browser.
+const API_URL = process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:8567";
 
 export type User = {
   user_id: string;
