@@ -166,6 +166,15 @@
   letter-spacing: 0.02em;
   flex-shrink: 0;
   user-select: none;
+  overflow: hidden;
+}
+
+/* uploaded profile picture fills the circle */
+.conv-avatar img {
+  width: 100%;
+  height: 100%;
+  border-radius: 50%;
+  object-fit: cover;
 }
 
 .conv-row.has-unread .conv-avatar,
@@ -828,6 +837,28 @@
 }
 
 .settings-head .conv-avatar { width: 96px; height: 96px; background: var(--neutral-950); color: var(--neutral-100); font-size: var(--text-xl); position: relative; }
+
+/* clickable avatar: opens the file picker, hover scrim shows the camera */
+.settings-head .avatar-upload {
+  border: 0;
+  padding: 0;
+  cursor: pointer;
+  appearance: none;
+}
+.settings-head .avatar-upload:disabled { cursor: default; opacity: 0.7; }
+.settings-head .avatar-upload .avatar-edit {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  background: rgba(10, 10, 10, 0.55);
+  color: var(--neutral-100);
+  opacity: 0;
+  transition: opacity 120ms ease;
+}
+.settings-head .avatar-upload:hover .avatar-edit,
+.settings-head .avatar-upload:focus-visible .avatar-edit { opacity: 1; }
 .settings-head .head-col { display: grid; gap: var(--space-2xs); }
 .settings-head .head-name { font-weight: 500; font-size: var(--text-xl); letter-spacing: -0.01em; color: var(--neutral-950); }
 .settings-head .head-status { font-family: var(--font-ui); font-size: 0.625rem; text-transform: uppercase; color: var(--neutral-500); }

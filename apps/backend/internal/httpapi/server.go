@@ -98,6 +98,8 @@ func (s *Server) routes() {
 	m.HandleFunc("GET /v1/me", s.authRequired(s.handleMe))
 	m.HandleFunc("PATCH /v1/me", s.authRequired(s.handleUpdateMe))
 	m.HandleFunc("POST /v1/me/username", s.authRequired(s.handleSetUsername))
+	m.HandleFunc("POST /v1/me/avatar", s.authRequired(s.handleAvatarUpload))
+	m.HandleFunc("GET /v1/users/{id}/avatar", s.authRequired(s.handleAvatarURL))
 	m.HandleFunc("GET /v1/users/search", s.authRequired(s.handleUserSearch))
 
 	// WebSocket ticket (§7)

@@ -33,6 +33,7 @@ const (
 	MaxPixels      = 40_000_000 // 40 megapixels, decompression-bomb guard (§8)
 	MaxLongEdge    = 1600       // processed image long edge (§8)
 	ThumbLongEdge  = 320        // thumbnail long edge (§8)
+	AvatarLongEdge = 512        // processed avatar long edge
 	WebPQuality    = 80         // (§8)
 )
 
@@ -119,20 +120,71 @@ func Process(data []byte, declaredMIME string) (*Result, error) {
 	}
 }
 
+// AvatarResult is a processed avatar image (no thumbnail needed).
+type AvatarResult struct {
+	Image     []byte
+	Format    string // "webp" (libvips) or "jpeg" (stdlib fallback)
+	MIME      string
+	SizeBytes int64
+}
+
+// ProcessAvatar validates and processes a profile picture upload: the same
+// validation pipeline as Process, resized to a long edge of 512px.
+func ProcessAvatar(data []byte, declaredMIME string) (*AvatarResult, error) {
+	if len(data) > MaxUploadBytes {
+		return nil, ErrTooLarge
+	}
+	if err := ValidateDeclaredMIME(declaredMIME, data); err != nil {
+		return nil, err
+	}
+	cfg, _, err := image.DecodeConfig(bytes.NewReader(data))
+	if err != nil {
+		return nil, fmt.Errorf("%w: %v", ErrCorrupt, err)
+	}
+	if int64(cfg.Width)*int64(cfg.Height) > MaxPixels {
+		return nil, ErrTooManyPx
+	}
+	bin, useVipsCmd, err := findVips()
+	if err == nil {
+		out, err := vipsEncode(bin, useVipsCmd, data, AvatarLongEdge)
+		if err != nil {
+			// vips present but failed on this file: treat as corrupt
+			// rather than silently falling back.
+			return nil, fmt.Errorf("%w: vips: %v", ErrCorrupt, err)
+		}
+		return &AvatarResult{Image: out, Format: "webp", MIME: mimeFor("webp"),
+			SizeBytes: int64(len(out))}, nil
+	}
+	img, _, err := image.Decode(bytes.NewReader(data))
+	if err != nil {
+		return nil, fmt.Errorf("%w: %v", ErrCorrupt, err)
+	}
+	w, h := scaledSize(cfg.Width, cfg.Height, AvatarLongEdge)
+	var buf bytes.Buffer
+	if err := jpeg.Encode(&buf, resize(img, w, h), &jpeg.Options{Quality: WebPQuality}); err != nil {
+		return nil, err
+	}
+	return &AvatarResult{Image: buf.Bytes(), Format: "jpeg", MIME: "image/jpeg",
+		SizeBytes: int64(buf.Len())}, nil
+}
+
 var errVipsMissing = errors.New("libvips binary not found")
 
-// tryVips converts via vipsthumbnail (or `vips thumbnail`). Returns
-// errVipsMissing when no libvips binary is on PATH.
-func tryVips(data []byte, cfg image.Config) (*Result, error) {
-	useVipsCmd := false
-	bin, err := exec.LookPath("vipsthumbnail")
-	if err != nil {
-		if _, err2 := exec.LookPath("vips"); err2 != nil {
-			return nil, errVipsMissing
-		}
-		bin = "vips"
-		useVipsCmd = true
+// findVips locates a libvips CLI binary on PATH.
+func findVips() (bin string, useVipsCmd bool, err error) {
+	bin, err = exec.LookPath("vipsthumbnail")
+	if err == nil {
+		return bin, false, nil
 	}
+	if bin, err = exec.LookPath("vips"); err != nil {
+		return "", false, errVipsMissing
+	}
+	return bin, true, nil
+}
+
+// vipsEncode converts data to WebP (quality ~80, metadata stripped),
+// constraining the long edge to size, via the libvips CLI.
+func vipsEncode(bin string, useVipsCmd bool, data []byte, size int) ([]byte, error) {
 	tmp, err := os.CreateTemp("", "vabobd-src-*")
 	if err != nil {
 		return nil, err
@@ -151,45 +203,39 @@ func tryVips(data []byte, cfg image.Config) (*Result, error) {
 	outPath := out.Name()
 	out.Close()
 	defer os.Remove(outPath)
-	thumb, err := os.CreateTemp("", "vabobd-thumb-*.webp")
-	if err != nil {
-		return nil, err
-	}
-	thumbPath := thumb.Name()
-	thumb.Close()
-	defer os.Remove(thumbPath)
 
 	// vipsthumbnail -s <long edge> -o 'out.webp[Q=80,strip]' input
 	// -s constrains the long edge; strip removes all metadata (EXIF/GPS).
-	run := func(size int, dest string) error {
-		var cmd *exec.Cmd
-		if useVipsCmd {
-			// vips thumbnail <input> <output>[Q=80,strip] <size>
-			cmd = exec.Command(bin, "thumbnail", tmp.Name(),
-				dest+"[Q=80,strip]", fmt.Sprint(size))
-		} else {
-			// vipsthumbnail -s <long edge> -o 'out.webp[Q=80,strip]' <input>
-			cmd = exec.Command(bin, "-s", fmt.Sprint(size), "-o",
-				dest+"[Q=80,strip]", tmp.Name())
-		}
-		var stderr bytes.Buffer
-		cmd.Stderr = &stderr
-		if err := cmd.Run(); err != nil {
-			return fmt.Errorf("%v: %s", err, stderr.String())
-		}
-		return nil
+	var cmd *exec.Cmd
+	if useVipsCmd {
+		// vips thumbnail <input> <output>[Q=80,strip] <size>
+		cmd = exec.Command(bin, "thumbnail", tmp.Name(),
+			outPath+"[Q=80,strip]", fmt.Sprint(size))
+	} else {
+		// vipsthumbnail -s <long edge> -o 'out.webp[Q=80,strip]' <input>
+		cmd = exec.Command(bin, "-s", fmt.Sprint(size), "-o",
+			outPath+"[Q=80,strip]", tmp.Name())
 	}
-	if err := run(MaxLongEdge, outPath); err != nil {
-		return nil, err
+	var stderr bytes.Buffer
+	cmd.Stderr = &stderr
+	if err := cmd.Run(); err != nil {
+		return nil, fmt.Errorf("%v: %s", err, stderr.String())
 	}
-	if err := run(ThumbLongEdge, thumbPath); err != nil {
-		return nil, err
-	}
-	imgBytes, err := os.ReadFile(outPath)
+	return os.ReadFile(outPath)
+}
+
+// tryVips converts via the libvips CLI. Returns errVipsMissing when no
+// libvips binary is on PATH.
+func tryVips(data []byte, cfg image.Config) (*Result, error) {
+	bin, useVipsCmd, err := findVips()
 	if err != nil {
 		return nil, err
 	}
-	thumbBytes, err := os.ReadFile(thumbPath)
+	imgBytes, err := vipsEncode(bin, useVipsCmd, data, MaxLongEdge)
+	if err != nil {
+		return nil, err
+	}
+	thumbBytes, err := vipsEncode(bin, useVipsCmd, data, ThumbLongEdge)
 	if err != nil {
 		return nil, err
 	}

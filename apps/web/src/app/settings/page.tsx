@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { useAuth } from "@/lib/auth-context";
@@ -32,6 +32,9 @@ export default function SettingsPage() {
   const [busy, setBusy] = useState(false);
   const [saved, setSaved] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [avatarUrl, setAvatarUrl] = useState<string | null>(null);
+  const [avatarBusy, setAvatarBusy] = useState(false);
+  const avatarInputRef = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
     if (ready && !user) router.replace("/login");
@@ -44,6 +47,38 @@ export default function SettingsPage() {
       setPresence(user.show_presence);
     }
   }, [user]);
+
+  useEffect(() => {
+    if (!user || !accessToken) {
+      setAvatarUrl(null);
+      return;
+    }
+    if (!user.avatar_version) {
+      setAvatarUrl(null);
+      return;
+    }
+    let cancelled = false;
+    (async () => {
+      try {
+        const res = await api.avatarUrl(accessToken, user.user_id);
+        if (!cancelled) setAvatarUrl(res.url);
+      } catch (err) {
+        if (err instanceof Error && err.message === "unauthorized") {
+          const next = await refresh();
+          if (!next || cancelled) return;
+          try {
+            const res = await api.avatarUrl(next, user.user_id);
+            if (!cancelled) setAvatarUrl(res.url);
+          } catch {
+            // keep initials fallback
+          }
+        }
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, [user, accessToken, refresh]);
 
   if (!ready || !user) {
     return (
@@ -103,6 +138,79 @@ export default function SettingsPage() {
     await patchMe({ show_presence: presence });
   };
 
+  const avatarErrorText = (code: string) => {
+    switch (code) {
+      case "unsupported_mime":
+        return "Only JPEG, PNG or WebP images are supported.";
+      case "too_large":
+      case "too_many_pixels":
+        return "Image must be under 10 MB.";
+      case "invalid_image":
+        return "That file is not a valid image.";
+      case "rate_limited":
+        return "Too many uploads. Try again in a moment.";
+      case "media_unavailable":
+        return "Uploads are unavailable right now.";
+      default:
+        return "Could not upload. Try again.";
+    }
+  };
+
+  const pickAvatar = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    e.target.value = "";
+    if (!file) return;
+    void uploadAvatar(file);
+  };
+
+  const uploadAvatar = async (file: File) => {
+    if (!accessToken || avatarBusy) return;
+    if (file.type && !["image/jpeg", "image/png", "image/webp"].includes(file.type)) {
+      setError("Only JPEG, PNG or WebP images are supported.");
+      return;
+    }
+    if (file.size > 10 * 1024 * 1024) {
+      setError("Image must be under 10 MB.");
+      return;
+    }
+    setAvatarBusy(true);
+    setError(null);
+    try {
+      const updated = await api.uploadAvatar(accessToken, file);
+      setUser(updated);
+      setSaved(true);
+      setTimeout(() => setSaved(false), 2500);
+    } catch (err) {
+      if (err instanceof ApiError) {
+        if (err.code === "unauthorized" || err.status === 401) {
+          const next = await refresh();
+          if (!next) {
+            setError("Session expired. Log in again.");
+            return;
+          }
+          try {
+            const updated = await api.uploadAvatar(next, file);
+            setUser(updated);
+            setSaved(true);
+            setTimeout(() => setSaved(false), 2500);
+          } catch (retryErr) {
+            setError(
+              retryErr instanceof ApiError
+                ? avatarErrorText(retryErr.code)
+                : "Could not upload. Try again.",
+            );
+          }
+        } else {
+          setError(avatarErrorText(err.code));
+        }
+      } else {
+        setError("Could not upload. Try again.");
+      }
+    } finally {
+      setAvatarBusy(false);
+    }
+  };
+
   const claimUsername = async () => {
     const u = usernameDraft.trim().toLowerCase();
     if (!accessToken || busy || !u) return;
@@ -156,7 +264,9 @@ export default function SettingsPage() {
         </Link>
 
         <div className="profile-hero">
-          <span className="conv-avatar" aria-hidden="true">{initialsOf(user.display_name)}</span>
+          <span className="conv-avatar" aria-hidden="true">
+            {avatarUrl ? <img src={avatarUrl} alt="" /> : initialsOf(user.display_name)}
+          </span>
           <span className="hero-col">
             <button type="button" className="hero-name" onClick={() => { setSection("account"); setOpen(true); }}>
               {user.display_name}
@@ -233,11 +343,32 @@ export default function SettingsPage() {
           <h1 className="settings-title">Profile</h1>
 
           <div className="settings-head">
-            <span className="conv-avatar" aria-hidden="true">{initialsOf(user.display_name)}</span>
+            <button
+              type="button"
+              className="conv-avatar avatar-upload"
+              onClick={() => avatarInputRef.current?.click()}
+              disabled={avatarBusy}
+              aria-label="Change profile picture"
+            >
+              {avatarUrl ? <img src={avatarUrl} alt="" /> : initialsOf(user.display_name)}
+              <span className="avatar-edit" aria-hidden="true">
+                <svg viewBox="0 0 16 16" width="18" height="18" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round">
+                  <path d="M2 5.5A1.5 1.5 0 013.5 4h1L6 2.5h4L11.5 4h1A1.5 1.5 0 0114 5.5v6a1.5 1.5 0 01-1.5 1.5h-9A1.5 1.5 0 012 11.5v-6z" />
+                  <circle cx="8" cy="8.5" r="2.25" />
+                </svg>
+              </span>
+            </button>
+            <input
+              ref={avatarInputRef}
+              type="file"
+              accept="image/jpeg,image/png,image/webp"
+              hidden
+              onChange={pickAvatar}
+            />
             <span className="head-col">
               <span className="head-name">{user.display_name}</span>
               <span className="head-status">
-                {user.email_verified ? "Verified" : "Email not verified"}
+                {avatarBusy ? "Uploading…" : user.email_verified ? "Verified" : "Email not verified"}
               </span>
             </span>
           </div>

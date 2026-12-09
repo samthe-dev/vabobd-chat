@@ -16,7 +16,7 @@ func scanUser(row pgx.Row) (*User, error) {
 	var u User
 	err := row.Scan(&u.ID, &u.Email, &u.EmailVerifiedAt, &u.PasswordHash,
 		&u.DisplayName, &u.Username, &u.UsernameChangedAt, &u.ShowPresence,
-		&u.LastSeenAt, &u.CreatedAt)
+		&u.LastSeenAt, &u.CreatedAt, &u.AvatarKey, &u.AvatarVersion)
 	if err != nil {
 		if errors.Is(err, pgx.ErrNoRows) {
 			return nil, ErrNotFound
@@ -27,7 +27,8 @@ func scanUser(row pgx.Row) (*User, error) {
 }
 
 const userCols = `id, email, email_verified_at, password_hash, display_name,
-	username, username_changed_at, show_presence, last_seen_at, created_at`
+	username, username_changed_at, show_presence, last_seen_at, created_at,
+	avatar_key, avatar_version`
 
 func (s *Store) CreateUser(ctx context.Context, id uuid.UUID, email, passwordHash, displayName string) (*User, error) {
 	row := s.Pool.QueryRow(ctx,
@@ -64,6 +65,13 @@ func (s *Store) UpdateDisplayName(ctx context.Context, id uuid.UUID, displayName
 
 func (s *Store) SetShowPresence(ctx context.Context, id uuid.UUID, show bool) error {
 	_, err := s.Pool.Exec(ctx, `UPDATE users SET show_presence=$2 WHERE id=$1`, id, show)
+	return err
+}
+
+// SetAvatar records the R2 key and version of the processed avatar image.
+func (s *Store) SetAvatar(ctx context.Context, id uuid.UUID, key string, version int64) error {
+	_, err := s.Pool.Exec(ctx,
+		`UPDATE users SET avatar_key=$2, avatar_version=$3 WHERE id=$1`, id, key, version)
 	return err
 }
 

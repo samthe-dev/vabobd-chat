@@ -59,30 +59,33 @@ func (c *Client) Presign(method, key string, ttl time.Duration, extraHeaders map
 	if err != nil {
 		return "", err
 	}
-	signedHeaders := []string{"host"}
-	for h := range extraHeaders {
-		signedHeaders = append(signedHeaders, strings.ToLower(h))
+	// Canonical headers must be sorted by name (SigV4): collect host plus
+	// any extra signed headers, then emit in sorted order.
+	headers := map[string]string{"host": u.Host}
+	for h, v := range extraHeaders {
+		headers[strings.ToLower(h)] = strings.TrimSpace(v)
 	}
-	sort.Strings(signedHeaders)
+	names := make([]string, 0, len(headers))
+	for h := range headers {
+		names = append(names, h)
+	}
+	sort.Strings(names)
+	var canonicalHeaders strings.Builder
+	for _, h := range names {
+		canonicalHeaders.WriteString(h + ":" + headers[h] + "\n")
+	}
 
 	q := u.Query()
 	q.Set("X-Amz-Algorithm", "AWS4-HMAC-SHA256")
 	q.Set("X-Amz-Credential", c.AccessKey+"/"+dateStamp+"/"+region+"/"+service+"/aws4_request")
 	q.Set("X-Amz-Date", amzDate)
 	q.Set("X-Amz-Expires", fmt.Sprintf("%d", int(ttl.Seconds())))
-	q.Set("X-Amz-SignedHeaders", strings.Join(signedHeaders, ";"))
+	q.Set("X-Amz-SignedHeaders", strings.Join(names, ";"))
 	u.RawQuery = q.Encode()
 
-	canonicalHeaders := "host:" + u.Host + "\n"
-	for _, h := range signedHeaders {
-		if h == "host" {
-			continue
-		}
-		canonicalHeaders += strings.ToLower(h) + ":" + strings.TrimSpace(extraHeaders[h]) + "\n"
-	}
 	canonicalRequest := strings.Join([]string{
-		method, u.EscapedPath(), u.RawQuery, canonicalHeaders,
-		strings.Join(signedHeaders, ";"), "UNSIGNED-PAYLOAD",
+		method, u.EscapedPath(), u.RawQuery, canonicalHeaders.String(),
+		strings.Join(names, ";"), "UNSIGNED-PAYLOAD",
 	}, "\n")
 	scope := dateStamp + "/" + region + "/" + service + "/aws4_request"
 	hash := sha256.Sum256([]byte(canonicalRequest))
@@ -108,7 +111,7 @@ func (c *Client) Get(ctx context.Context, key string) ([]byte, error) {
 	req.Header.Set("X-Amz-Content-Sha256", hex.EncodeToString(payloadHash[:]))
 	canonicalRequest := "GET\n/" + c.Bucket + "/" + key + "\n\nhost:" + req.Host + "\n" +
 		"x-amz-content-sha256:" + hex.EncodeToString(payloadHash[:]) + "\n" +
-		"x-amz-date:" + amzDate + "\n" +
+		"x-amz-date:" + amzDate + "\n\n" +
 		"host;x-amz-content-sha256;x-amz-date\n" + hex.EncodeToString(payloadHash[:])
 	scope := dateStamp + "/auto/s3/aws4_request"
 	hash := sha256.Sum256([]byte(canonicalRequest))
@@ -145,7 +148,7 @@ func (c *Client) Put(ctx context.Context, key, contentType string, body []byte) 
 		"content-type:" + contentType + "\n" +
 		"host:" + req.Host + "\n" +
 		"x-amz-content-sha256:" + hex.EncodeToString(payloadHash[:]) + "\n" +
-		"x-amz-date:" + amzDate + "\n" +
+		"x-amz-date:" + amzDate + "\n\n" +
 		"content-type;host;x-amz-content-sha256;x-amz-date\n" + hex.EncodeToString(payloadHash[:])
 	scope := dateStamp + "/auto/s3/aws4_request"
 	hash := sha256.Sum256([]byte(canonicalRequest))
@@ -179,7 +182,7 @@ func (c *Client) Delete(ctx context.Context, key string) error {
 	req.Header.Set("X-Amz-Content-Sha256", hex.EncodeToString(payloadHash[:]))
 	canonicalRequest := "DELETE\n/" + c.Bucket + "/" + key + "\n\nhost:" + req.Host + "\n" +
 		"x-amz-content-sha256:" + hex.EncodeToString(payloadHash[:]) + "\n" +
-		"x-amz-date:" + amzDate + "\n" +
+		"x-amz-date:" + amzDate + "\n\n" +
 		"host;x-amz-content-sha256;x-amz-date\n" + hex.EncodeToString(payloadHash[:])
 	scope := dateStamp + "/auto/s3/aws4_request"
 	hash := sha256.Sum256([]byte(canonicalRequest))
