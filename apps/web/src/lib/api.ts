@@ -9,6 +9,7 @@ export type User = {
   username: string | null;
   email_verified: boolean;
   show_presence: boolean;
+  avatar_version: number | null;
 };
 
 export type LoginResponse = {
@@ -51,16 +52,34 @@ export async function apiRequest<T>(path: string, opts: RequestOptions = {}): Pr
     credentials: "include",
   });
 
-  if (!res.ok) {
-    let code = "internal";
-    try {
-      const data = (await res.json()) as { error?: string };
-      if (data.error) code = data.error;
-    } catch {
-      // non-JSON error body; keep generic code
-    }
-    throw new ApiError(res.status, code);
+  if (!res.ok) throw await apiError(res);
+  return (await res.json()) as T;
+}
+
+async function apiError(res: Response): Promise<ApiError> {
+  let code = "internal";
+  try {
+    const data = (await res.json()) as { error?: string };
+    if (data.error) code = data.error;
+  } catch {
+    // non-JSON error body; keep generic code
   }
+  return new ApiError(res.status, code);
+}
+
+// Raw binary upload (avatar): the file's bytes are the request body.
+export async function apiUpload<T>(path: string, token: string, file: File): Promise<T> {
+  const res = await fetch(`${API_URL}${path}`, {
+    method: "POST",
+    headers: {
+      "Content-Type": file.type,
+      "X-Requested-With": "XMLHttpRequest",
+      Authorization: `Bearer ${token}`,
+    },
+    body: file,
+    credentials: "include",
+  });
+  if (!res.ok) throw await apiError(res);
   return (await res.json()) as T;
 }
 
@@ -110,5 +129,14 @@ export const api = {
       token,
       body: { username },
     });
+  },
+  uploadAvatar(token: string, file: File) {
+    return apiUpload<User>("/v1/me/avatar", token, file);
+  },
+  avatarUrl(token: string, userId: string) {
+    return apiRequest<{ url: string; version: number }>(
+      `/v1/users/${userId}/avatar`,
+      { token },
+    );
   },
 };
