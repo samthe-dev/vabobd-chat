@@ -111,7 +111,11 @@ type Conversation struct {
 	CreatedAt    time.Time  `json:"created_at"`
 	OtherUserID  uuid.UUID  `json:"other_user_id,omitempty"`
 	OtherName    string     `json:"other_name,omitempty"`
-	LastBody     *string    `json:"last_body,omitempty"`
+	// Other member's read counters, so clients can derive sent/delivered/read
+	// on load without waiting for live receipt events (§6).
+	OtherRead      int64      `json:"other_read_seq"`
+	OtherDelivered int64      `json:"other_delivered_seq"`
+	LastBody       *string    `json:"last_body,omitempty"`
 	LastAt       *time.Time `json:"last_at,omitempty"`
 	LastSenderID *uuid.UUID `json:"last_sender_id,omitempty"`
 	LastDeleted  bool       `json:"last_deleted,omitempty"`

@@ -143,6 +143,25 @@ export default function ChatScreen() {
     [patchState],
   );
 
+  // Conversations carry the other member's read counters; seed receipts from
+  // them so sent/delivered/read is correct right after a reload (§6).
+  const applyReceiptsFromConvs = useCallback((list: Conversation[]) => {
+    setReceipts((prev) => {
+      const next = { ...prev };
+      for (const c of list) {
+        const delivered = c.other_delivered_seq ?? 0;
+        const read = c.other_read_seq ?? 0;
+        if (!delivered && !read) continue;
+        const cur = next[c.id] ?? { delivered: 0, read: 0 };
+        next[c.id] = {
+          delivered: Math.max(cur.delivered, delivered),
+          read: Math.max(cur.read, read),
+        };
+      }
+      return next;
+    });
+  }, []);
+
   const markRead = useCallback(
     (convId: string, seq: number) => {
       if ((stateRef.current.readSeqs[convId] ?? 0) >= seq) return;
@@ -217,14 +236,17 @@ export default function ChatScreen() {
         case "receipt.delivered":
         case "receipt.read": {
           const { conversation_id, up_to_seq } = p as { conversation_id: string; up_to_seq: number };
-          setReceipts((prev) => ({
-            ...prev,
-            [conversation_id]: {
-              delivered:
-                event.type === "receipt.delivered" ? up_to_seq : prev[conversation_id]?.delivered ?? 0,
-              read: event.type === "receipt.read" ? up_to_seq : prev[conversation_id]?.read ?? 0,
-            },
-          }));
+          setReceipts((prev) => {
+            const cur = prev[conversation_id] ?? { delivered: 0, read: 0 };
+            return {
+              ...prev,
+              [conversation_id]: {
+                delivered:
+                  event.type === "receipt.delivered" ? Math.max(cur.delivered, up_to_seq) : cur.delivered,
+                read: event.type === "receipt.read" ? Math.max(cur.read, up_to_seq) : cur.read,
+              },
+            };
+          });
           break;
         }
         case "typing": {
@@ -256,6 +278,7 @@ export default function ChatScreen() {
           };
           if (Array.isArray(conversations)) {
             setConvs((prev) => mergeConversations(prev, conversations));
+            applyReceiptsFromConvs(conversations);
           }
           if (Array.isArray(synced)) {
             setMessages((prev) => {
@@ -316,6 +339,7 @@ export default function ChatScreen() {
     try {
       const { conversations } = await api.listConversations();
       setConvs(conversations);
+      applyReceiptsFromConvs(conversations);
       setRailStatus("ready");
     } catch (err) {
       setRailStatus("error");
